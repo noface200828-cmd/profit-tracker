@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
+// Dashboard privado: todo es dinámico (depende de la sesión y de la BD),
+// así que no activamos cacheComponents/PPR.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  serverExternalPackages: ["@electric-sql/pglite"],
   turbopack: {
     rules: {
       "*.css": {
