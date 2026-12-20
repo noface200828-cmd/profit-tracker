@@ -7,8 +7,9 @@ import type { SupplierAdapter, SupplierOrderCost } from "./types";
  * Los importes de Printify vienen en céntimos. Casamos con Shopify por
  * metadata.shop_order_id (= legacyResourceId del pedido de Shopify).
  *
- * Supuesto a verificar con un pedido real: line_items[].cost es el coste por unidad
- * y total_shipping el envío total del pedido.
+ * Verificado con pedidos reales (dic 2026): line_items[].cost es el coste TOTAL de la línea
+ * (ya multiplicado por la cantidad) y total_shipping es la suma de shipping_cost de las líneas.
+ * total_tax es el IVA que cobra Printify (19 % en DE sobre producto + envío).
  */
 const BASE = "https://api.printify.com/v1";
 
@@ -49,7 +50,7 @@ export const printify: SupplierAdapter = {
           if (sinceIso && o.created_at < sinceIso) older = true;
           const shopOrderId = o.metadata?.shop_order_id;
           if (!shopOrderId || o.status === "canceled") continue;
-          const product = o.line_items.reduce((a, l) => a + l.cost * (l.quantity ?? 1), 0) / 100;
+          const product = o.line_items.reduce((a, l) => a + l.cost, 0) / 100;
           const shipping = o.total_shipping / 100;
           out.push({
             supplierId: "printify",

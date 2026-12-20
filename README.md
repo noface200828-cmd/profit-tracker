@@ -99,7 +99,7 @@ Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. 
 2. `PRINTIFY_API_TOKEN=…` en Vercel.
 3. Ajustes → **Traer costes de Printify**. Se casan con Shopify por el id del pedido.
 
-> ⚠️ Pendiente de verificar con un pedido real: que `line_items[].cost` sea por unidad. Compara el primer pedido casado con tu factura de Printify.
+> Verificado con pedidos reales: `line_items[].cost` ya es el total de la línea. El coste del pedido = producto + envío + IVA que cobra Printify.
 
 **Teemdrop / AliExpress**: por ahora coste manual o CSV. Ninguno ofrece una API pública de pedidos estable para tiendas pequeñas; cuando quieras se puede añadir un adaptador que lea su exportación CSV de pedidos.
 
