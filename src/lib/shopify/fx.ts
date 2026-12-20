@@ -1,5 +1,5 @@
 /**
- * Tipos de cambio a EUR (BCE, vía api.frankfurter.app; gratis y sin clave).
+ * Tipos de cambio a EUR (BCE, vía api.frankfurter.dev; gratis y sin clave).
  * Solo se usan cuando ni la moneda de la tienda ni la que pagó el cliente es EUR,
  * o cuando una comisión viene en otra moneda.
  */
@@ -13,7 +13,7 @@ export async function fetchRateToEur(currency: string, day: string): Promise<num
   const key = `${cur}:${day}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const res = await fetch(`https://api.frankfurter.app/${day}?from=${cur}&to=EUR`);
+  const res = await fetch(`https://api.frankfurter.dev/v1/${day}?base=${cur}&symbols=EUR`);
   if (!res.ok) throw new Error(`No pude obtener el cambio ${cur}→EUR del ${day} (HTTP ${res.status})`);
   const json = (await res.json()) as { rates?: { EUR?: number } };
   const rate = json.rates?.EUR;
