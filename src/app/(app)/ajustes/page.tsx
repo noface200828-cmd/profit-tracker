@@ -1,0 +1,108 @@
+import { desc } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { credsFor, SHOPIFY_API_VERSION } from "@/lib/shopify/client";
+import { getCalcSettings } from "@/lib/server/settings";
+import { printify } from "@/lib/suppliers/printify";
+import { AddStoreForm, DemoActions, PrintifyAction, SettingsForm, StoreActions } from "./forms";
+
+export const maxDuration = 300;
+
+const fmt = (d: Date | null) =>
+  d ? new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Madrid" }).format(d) : "nunca";
+
+export default async function SettingsPage() {
+  const db = await getDb();
+  const [settings, stores, runs, hooks] = await Promise.all([
+    getCalcSettings(),
+    db.select().from(schema.stores).orderBy(schema.stores.name),
+    db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.startedAt)).limit(15),
+    db.select().from(schema.webhookEvents).orderBy(desc(schema.webhookEvents.receivedAt)).limit(15),
+  ]);
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <PageHeader title="Ajustes" subtitle={`Shopify Admin API ${SHOPIFY_API_VERSION} · zona horaria Europe/Madrid · EUR`} />
+
+      <Card title="Tiendas Shopify">
+        <div className="space-y-4">
+          {stores.map((s) => {
+            const c = credsFor(s.envKey);
+            return (
+              <div key={s.id} className="rounded-xl border border-zinc-800 p-3">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{s.name}</span>
+                  {c ? <Badge tone="emerald">credenciales OK</Badge> : <Badge tone="amber">sin conectar</Badge>}
+                  <span className="text-xs text-zinc-500">{s.shopDomain ?? c?.shop ?? ""}</span>
+                </div>
+                <div className="mb-2 text-xs text-zinc-500">
+                  Productos: {fmt(s.lastProductSyncAt)} · Pedidos: {fmt(s.lastOrderSyncAt)}
+                </div>
+                {c ? (
+                  <StoreActions storeId={s.id} configured />
+                ) : (
+                  <p className="text-sm text-zinc-400">
+                    Define en Vercel <code className="text-zinc-200">SHOPIFY_{s.envKey}_SHOP</code>,{" "}
+                    <code className="text-zinc-200">SHOPIFY_{s.envKey}_CLIENT_ID</code> y{" "}
+                    <code className="text-zinc-200">SHOPIFY_{s.envKey}_CLIENT_SECRET</code> (ver README).
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          <AddStoreForm />
+        </div>
+      </Card>
+
+      <Card title="Proveedores">
+        <div className="space-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">Printify</span>
+            {printify.isConfigured() ? <Badge tone="emerald">API conectada</Badge> : <Badge tone="amber">falta PRINTIFY_API_TOKEN</Badge>}
+          </div>
+          {printify.isConfigured() && <PrintifyAction />}
+          <p className="text-zinc-400">Teemdrop y AliExpress: coste manual por variante o importación CSV en <a className="underline" href="/costes">Costes</a>.</p>
+        </div>
+      </Card>
+
+      <Card title="Cálculo">
+        <SettingsForm s={settings} />
+      </Card>
+
+      <Card title="Datos de ejemplo">
+        <div id="demo" className="space-y-2">
+          <p className="text-sm text-zinc-400">Pedidos y tazas ficticias para ver el dashboard sin tiendas conectadas. Solo afectan a registros que empiezan por «demo:».</p>
+          <DemoActions />
+        </div>
+      </Card>
+
+      <Card title="Registro de sincronizaciones">
+        <div id="sync" className="space-y-1 text-sm">
+          {runs.map((r) => (
+            <div key={r.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1">
+              <span>
+                {r.status === "ok" ? <Badge tone="emerald">ok</Badge> : r.status === "error" ? <Badge tone="rose">error</Badge> : <Badge>…</Badge>}{" "}
+                {r.storeId ?? "—"} · {r.kind} · {r.count}
+              </span>
+              <span className="text-xs text-zinc-500">{fmt(r.startedAt)}</span>
+              {r.detail && <span className="w-full text-xs text-zinc-500">{r.detail}</span>}
+            </div>
+          ))}
+          {runs.length === 0 && <p className="text-zinc-500">Aún no hay sincronizaciones.</p>}
+        </div>
+      </Card>
+
+      <Card title="Webhooks recibidos">
+        <div id="webhooks" className="space-y-1 text-sm">
+          {hooks.map((h) => (
+            <div key={h.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1">
+              <span>{h.status === "ok" ? <Badge tone="emerald">ok</Badge> : <Badge tone="rose">{h.status}</Badge>} {h.storeId ?? "—"} · {h.topic}</span>
+              <span className="text-xs text-zinc-500">{fmt(h.receivedAt)}</span>
+              {h.error && <span className="w-full text-xs text-rose-300">{h.error}</span>}
+            </div>
+          ))}
+          {hooks.length === 0 && <p className="text-zinc-500">Aún no ha llegado ningún webhook.</p>}
+        </div>
+      </Card>
+    </div>
+  );
+}

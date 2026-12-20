@@ -167,7 +167,7 @@ export async function seedDemo(days = 120) {
   type OrderRow = typeof schema.orders.$inferInsert;
   const rows: OrderRow[] = [];
   const supplierRows: (typeof schema.supplierOrderCosts.$inferInsert)[] = [];
-  let n = { mondnah: 1001, spothog: 2001 } as Record<string, number>;
+  const n = { mondnah: 1001, spothog: 2001 } as Record<string, number>;
   for (let d = 0; d <= days; d++) {
     const day = addDays(firstDay, d);
     for (const store of ["mondnah", "spothog"]) {
