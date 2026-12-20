@@ -30,7 +30,7 @@ async function create(): Promise<DB> {
   const { PGlite } = await import("@electric-sql/pglite");
   const dir = process.env.PGLITE_DIR ?? ".data/pglite";
   const fs = await import("node:fs");
-  fs.mkdirSync(path.dirname(path.resolve(dir)), { recursive: true });
+  fs.mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true });
   const client = new PGlite(dir);
   const db = drizzle(client, { schema }) as unknown as DB;
   // En local aplicamos las migraciones automáticamente al arrancar.

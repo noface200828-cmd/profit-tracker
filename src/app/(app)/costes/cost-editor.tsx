@@ -201,7 +201,7 @@ export function CostEditor({
                     )}
                   </td>
                   <td className="px-1">
-                    <select className="input w-28 px-2 py-1" value={d.supplierId} onChange={(e) => set(r.variantId, "supplierId", e.target.value)}>
+                    <select className="input min-w-[7.5rem] px-2 py-1" value={d.supplierId} onChange={(e) => set(r.variantId, "supplierId", e.target.value)}>
                       <option value="">—</option>
                       {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>

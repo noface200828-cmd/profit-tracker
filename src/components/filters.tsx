@@ -51,7 +51,7 @@ export function Filters({
       </div>
       <select
         aria-label="Rango de fechas"
-        className="input w-auto py-1.5"
+        className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
         value={preset}
         onChange={(e) =>
           set(e.target.value === "custom" ? { rango: "custom", desde: from, hasta: to } : { rango: e.target.value, desde: null, hasta: null })
@@ -65,9 +65,9 @@ export function Filters({
       </select>
       {preset === "custom" && (
         <div className="flex items-center gap-1">
-          <input type="date" className="input w-auto py-1.5" value={from} max={to} onChange={(e) => set({ rango: "custom", desde: e.target.value, hasta: to })} />
+          <input type="date" className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500" value={from} max={to} onChange={(e) => set({ rango: "custom", desde: e.target.value, hasta: to })} />
           <span className="text-zinc-500">→</span>
-          <input type="date" className="input w-auto py-1.5" value={to} min={from} onChange={(e) => set({ rango: "custom", desde: from, hasta: e.target.value })} />
+          <input type="date" className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500" value={to} min={from} onChange={(e) => set({ rango: "custom", desde: from, hasta: e.target.value })} />
         </div>
       )}
       {showView && (

@@ -25,7 +25,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       </PageHeader>
 
       {alerts.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {alerts.map((a, i) => {
             const body = (
               <div
@@ -40,7 +40,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
                 {a.detail && <div className="text-xs opacity-80">{a.detail}</div>}
               </div>
             );
-            return a.href ? <Link key={i} href={a.href}>{body}</Link> : <div key={i}>{body}</div>;
+            return a.href ? <Link key={i} href={a.href} className="w-64 shrink-0 snap-start sm:w-auto">{body}</Link> : <div key={i} className="w-64 shrink-0 snap-start sm:w-auto">{body}</div>;
           })}
         </div>
       )}
@@ -50,7 +50,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         <DualProfit label="Margen neto" after={t.marginAfterVat} before={t.marginBeforeVat} view={view} format={pct} />
         <Kpi label="Ventas (cobrado neto)" value={t.netCollected} prev={p.netCollected} />
         <Kpi label="IVA a liquidar" value={t.vat} prev={p.vat} invert hint="acumulado del periodo" />
-        <Kpi label="Pedidos" value={t.orders} prev={p.orders} format={(n) => num(n)} />
+        <Kpi label="Pedidos" value={t.orders} prev={p.orders} format={(n) => num(n)} hint={`${t.units} uds`} />
         <Kpi label="Ticket medio (AOV)" value={t.aov} prev={p.aov} />
         <Kpi label="Gastos totales" value={t.totalCosts} prev={p.totalCosts} invert hint="IVA + comisiones + COGS + fijos" />
         <Kpi
@@ -58,7 +58,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           value={view === "con" ? t.profitPerOrderAfterVat : t.profitPerOrderBeforeVat}
           prev={view === "con" ? p.profitPerOrderAfterVat : p.profitPerOrderBeforeVat}
         />
-        <Kpi label="Unidades" value={t.units} prev={p.units} format={(n) => num(n)} />
         <Kpi label="Ingresos netos (sin IVA)" value={t.netRevenue} prev={p.netRevenue} />
         <Kpi
           label="Punto de equilibrio diario"
@@ -117,7 +116,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       </div>
 
       <Card title="Desglose del periodo">
-        <div className="grid gap-x-8 text-sm sm:grid-cols-2">
+        <div className="gap-x-8 text-sm sm:columns-2">
           {[
             ["Ventas brutas", t.grossSales],
             ["− Descuentos", -t.discounts],
@@ -130,16 +129,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             ["− Envío proveedor", -t.cogsShipping],
             ["− Gastos fijos prorrateados", -t.fixedCosts],
           ].map(([l, v]) => (
-            <div key={l as string} className="flex justify-between border-b border-zinc-800/60 py-1.5">
+            <div key={l as string} className="flex break-inside-avoid justify-between border-b border-zinc-800/60 py-1.5">
               <span className="text-zinc-400">{l}</span>
               <span className="num">{eur(v as number)}</span>
             </div>
           ))}
-          <div className="flex justify-between py-1.5 font-semibold text-emerald-300">
+          <div className="flex break-inside-avoid justify-between py-1.5 font-semibold text-emerald-300">
             <span>= Beneficio neto (IVA descontado)</span>
             <span className="num">{eur(t.profitAfterVat)}</span>
           </div>
-          <div className="flex justify-between py-1.5 font-semibold text-sky-300">
+          <div className="flex break-inside-avoid justify-between py-1.5 font-semibold text-sky-300">
             <span>= Beneficio sin restar IVA</span>
             <span className="num">{eur(t.profitBeforeVat)}</span>
           </div>

@@ -22,7 +22,7 @@ export function ExpenseList({
       {items.map((e) => (
         <div key={e.id} className="py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:basis-auto">
               <div className="font-medium">
                 {e.name} {e.missingAmount && <Badge tone="amber">falta importe</Badge>}
               </div>

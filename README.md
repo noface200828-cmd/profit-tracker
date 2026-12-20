@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Profit Tracker (Mondnah · SpotHog)
 
-## Getting Started
+Web app privada que calcula el **beneficio neto real** de tus tiendas Shopify: IVA por país (OSS), reembolsos, comisiones reales de Shopify Payments, coste de producto y envío del proveedor por país, y gastos fijos prorrateados por día. Siempre ves dos cifras: **beneficio con IVA descontado** y **beneficio sin restar IVA**.
 
-First, run the development server:
+## Qué hay dentro
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| Parte | Dónde | Por qué así |
+|---|---|---|
+| Motor de cálculo | `src/lib/calc/` | Módulo **puro** (sin BD ni UI): entra un pedido, sale su desglose. Así se testea aislado (`npm test`). |
+| Base de datos | `src/db/schema.ts`, migraciones en `drizzle/` | Drizzle ORM sobre Postgres. En local usa **PGlite** (Postgres embebido en un archivo), en producción **Supabase**. |
+| Shopify | `src/lib/shopify/` | Admin GraphQL API `2026-10`, token con *client credentials grant*, importación, webhooks con HMAC y reconciliación. |
+| Proveedores | `src/lib/suppliers/` | Interfaz común `SupplierAdapter`. Printify por API; Teemdrop y AliExpress manual + CSV. |
+| UI | `src/app/(app)/` | Next.js 16 (App Router) + Tailwind, modo oscuro, pensado para móvil. |
+| Login | `src/proxy.ts`, `src/lib/auth/` | Un solo usuario: contraseña (hash bcrypt) + cookie firmada (JWT). Todo es privado salvo webhooks (HMAC) y cron (secreto). |
+
+### Cómo se calcula (por pedido)
+
+```
+Cobrado          = subtotal + envío cobrado − descuentos      (+ IVA si tus precios no lo incluyen)
+Cobrado neto     = Cobrado − reembolsos
+IVA              = IVA contenido en el cobrado neto, con el tipo del país del cliente (OSS)
+Beneficio s/IVA  = Cobrado neto − comisión pasarela − comisión Shopify − COGS
+Beneficio c/IVA  = Beneficio s/IVA − IVA
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **COGS** = (coste producto + manipulación) × unidades + envío del proveedor según país (tarifa de la 1ª unidad + tarifa "adicional" para el resto). Se usa el coste **vigente en la fecha del pedido** (historial). Si Printify informa el coste real del pedido, **ese manda**.
+- Las unidades reembolsadas **antes de enviarse** (restock tipo *cancel*) no generan COGS; el resto sí (en dropshipping la taza ya se ha pagado).
+- La comisión de pasarela no se devuelve al reembolsar (así funciona Shopify Payments).
+- **Gastos fijos**: mensual = importe / días del mes, anual = importe / días del año, puntual = todo el día de la fecha. Los compartidos se reparten a partes iguales entre tiendas.
+- **Punto de equilibrio diario** = gastos fijos por día / (beneficio de contribución por € vendido).
+- Producto sin coste → el pedido se marca como **estimado/incompleto** y sale un aviso, pero no se rompe nada.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Arrancar en local
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Necesitas Node 22+.
 
-## Learn More
+```bash
+npm install
+cp .env.example .env.local          # y pon APP_PASSWORD=lo-que-quieras
+npm run db:seed -- demo             # crea tiendas, gastos y datos de ejemplo (tazas DE/IT)
+npm run dev                         # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+Sin `DATABASE_URL` la base de datos es un archivo en `.data/pglite` y las migraciones se aplican solas.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Otros comandos:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm test                 # tests del motor de cálculo y del HMAC
+npm run typecheck
+npm run db:generate      # genera una migración nueva tras cambiar src/db/schema.ts
+npm run hash-password -- "tu-contraseña"
+```
 
-## Deploy on Vercel
+## Variables de entorno
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Mira `.env.example`. Resumen:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Variable | Para qué |
+|---|---|
+| `APP_PASSWORD_HASH` | Hash bcrypt de tu contraseña (producción). En local vale `APP_PASSWORD` en claro. |
+| `SESSION_SECRET` | ≥ 32 caracteres aleatorios (`openssl rand -base64 48`). |
+| `DATABASE_URL` | Cadena de Supabase (*Transaction pooler*, puerto 6543). Obligatoria en Vercel. |
+| `SHOPIFY_<TIENDA>_SHOP` / `_CLIENT_ID` / `_CLIENT_SECRET` | Credenciales de cada tienda (`<TIENDA>` = `MONDNAH`, `SPOTHOG`…). |
+| `PRINTIFY_API_TOKEN` | Token personal de Printify. |
+| `CRON_SECRET` | Protege `/api/cron/sync`. |
+| `APP_URL` | Solo si usas dominio propio (para registrar webhooks). |
+
+Los secretos **solo** viven en variables de entorno del servidor: nunca llegan al navegador ni al repo.
+
+## Conectar una tienda Shopify
+
+Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. Ahora se hace en el **Dev Dashboard** y el token se obtiene con el *client credentials grant* (dura 24 h; la app lo renueva sola). Doc: <https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant>
+
+1. Entra en <https://dev.shopify.com> con la misma cuenta con la que administras la tienda.
+2. **Create app** → ponle de nombre `Profit Tracker`.
+3. En la versión de la app, en **Access scopes**, marca solo lectura:
+   `read_orders`, `read_all_orders` (para el histórico de más de 60 días), `read_products`, `read_inventory`, `read_shopify_payments_payouts`.
+   Si Shopify pide justificar `read_all_orders`: "cálculo de beneficio histórico de mi propia tienda".
+4. **Release** la versión y luego **Install app** en la tienda (Mondnah).
+5. En **Settings** copia el **Client ID** y el **Client secret**.
+6. Ponlos en Vercel (o en `.env.local`):
+   `SHOPIFY_MONDNAH_SHOP=mondnah` (el subdominio de `mondnah.myshopify.com`), `SHOPIFY_MONDNAH_CLIENT_ID=…`, `SHOPIFY_MONDNAH_CLIENT_SECRET=…`.
+7. En la app: **Ajustes → Mondnah → Probar conexión → Importar productos → Importar histórico de pedidos → Registrar webhooks**.
+8. Repite con SpotHog (`SHOPIFY_SPOTHOG_*`). Una sola app del Dev Dashboard puede instalarse en las dos tiendas si están en tu misma organización; entonces el Client ID/secret es el mismo.
+
+**Tienda nueva**: Ajustes → *Añadir tienda* (nombre + clave, p. ej. `NUEVA`) y define `SHOPIFY_NUEVA_*`.
+
+### Sincronización automática
+
+- **Webhooks**: `orders/create`, `orders/updated`, `orders/cancelled`, `refunds/create`, `products/create`, `products/update`, `products/delete` → `/api/webhooks/shopify`. Se verifica la firma HMAC con el *client secret* y se ignoran duplicados.
+- **Reconciliación**: Vercel Cron llama a `/api/cron/sync` cada día a las 04:00 UTC y vuelve a leer lo modificado en los últimos 3 días (por si se perdió un webhook) y los costes de Printify.
+- Productos nuevos entran solos como **sin coste asignado** y aparecen en el aviso del dashboard.
+
+## Printify
+
+1. Printify → **My profile → Connections → Generate** token (permisos de lectura de shops y orders).
+2. `PRINTIFY_API_TOKEN=…` en Vercel.
+3. Ajustes → **Traer costes de Printify**. Se casan con Shopify por el id del pedido.
+
+> ⚠️ Pendiente de verificar con un pedido real: que `line_items[].cost` sea por unidad. Compara el primer pedido casado con tu factura de Printify.
+
+**Teemdrop / AliExpress**: por ahora coste manual o CSV. Ninguno ofrece una API pública de pedidos estable para tiendas pequeñas; cuando quieras se puede añadir un adaptador que lea su exportación CSV de pedidos.
+
+## Desplegar (gratis)
+
+1. **Supabase** → New project (región *Frankfurt*). Project Settings → Database → *Connection string* → **Transaction pooler** → cópiala con tu contraseña.
+2. **Vercel** → Add New → Project → importa el repo `profit-tracker`.
+3. Variables de entorno: `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET` y las de Shopify/Printify.
+4. Deploy. Las migraciones se aplican solas al primer arranque (`AUTO_MIGRATE=false` para desactivarlo).
+5. Entra, ve a **Ajustes** y conecta tiendas. Si quieres ver la demo primero: *Cargar datos de ejemplo* (y luego *Borrar*).
+
+## Datos de ejemplo
+
+`npm run db:seed -- demo` (o el botón de Ajustes) genera ~120 días de pedidos de tazas a DE/IT con descuentos, reembolsos parciales, cancelaciones, PayPal, una subida de coste del proveedor y un producto sin coste. Todo lleva el prefijo `demo:` y se borra sin tocar tus datos reales.

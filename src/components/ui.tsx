@@ -3,7 +3,7 @@ import { delta, eur, pct } from "@/lib/format";
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="text-sm text-zinc-400">{subtitle}</p>}
