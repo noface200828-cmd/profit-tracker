@@ -8,7 +8,8 @@ import {
   type VariantCost,
 } from "..";
 
-const S: CalcSettings = DEFAULT_SETTINGS;
+// Los tests de IVA por país usan el régimen OSS; hay un test aparte para el IVA español (sin OSS).
+const S: CalcSettings = { ...DEFAULT_SETTINGS, vatRegime: "oss" };
 
 const mugCost: VariantCost = {
   variantKey: "mug-white-11oz",
@@ -68,6 +69,16 @@ describe("computeOrderProfit", () => {
     expect(r.vat).toBeCloseTo(29.98 - 29.98 / 1.22, 6);
     expect(r.cogs).toBeCloseTo(6.5 + 5.1, 6);
     expect(r.profitAfterVat).toBeCloseTo(29.98 - 0.82 - 11.6 - (29.98 - 29.98 / 1.22), 6);
+  });
+
+  it("sin OSS (régimen de origen): IVA español 21 % también para Alemania e Italia", () => {
+    const S2 = { ...S, vatRegime: "origin" as const };
+    const de = computeOrderProfit(order(), idx, S2);
+    const it_ = computeOrderProfit(order({ countryCode: "IT" }), idx, S2);
+    expect(de.vatRate).toBe(0.21);
+    expect(it_.vatRate).toBe(0.21);
+    expect(de.vat).toBeCloseTo(29.98 - 29.98 / 1.21, 6);
+    expect(computeOrderProfit(order({ countryCode: "CH" }), idx, S2).vat).toBe(0);
   });
 
   it("país sin tarifa de envío propia usa REST; fuera de la UE no hay IVA", () => {

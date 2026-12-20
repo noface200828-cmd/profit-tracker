@@ -112,7 +112,13 @@ export interface FeeRule {
 export interface CalcSettings {
   /** Tipos de IVA por país (0.19 = 19 %). */
   vatRates: Record<string, number>;
-  /** Tipo para países UE sin tipo configurado. */
+  /**
+   * "origin": no estás en OSS -> se aplica el IVA español (ES) a todas las ventas UE.
+   *           Válido mientras las ventas a distancia a otros países UE no superen 10.000 €/año.
+   * "oss":    estás en OSS -> se aplica el IVA del país del cliente.
+   */
+  vatRegime: "origin" | "oss";
+  /** Tipo para países UE sin tipo configurado (solo régimen OSS). */
   defaultEuVatRate: number;
   /** Si los precios incluyen IVA cuando el pedido no lo dice. */
   pricesIncludeVat: boolean;

@@ -58,7 +58,7 @@ describe("summarize", () => {
     mk("b", "mondnah", "2026-11-02", 23.8),
     mk("c", "spothog", "2026-11-02", 23.8),
     mk("d", "spothog", "2026-10-20", 23.8), // fuera de rango
-  ].map((o) => computeOrderProfit(o, idx, DEFAULT_SETTINGS));
+  ].map((o) => computeOrderProfit(o, idx, { ...DEFAULT_SETTINGS, vatRegime: "oss" }));
 
   const s = summarize({
     orders, expenses: [claude], from: "2026-11-01", to: "2026-11-10",
@@ -106,5 +106,20 @@ describe("summarize", () => {
 
   it("periodo anterior de igual duración", () => {
     expect(previousRange("2026-11-01", "2026-11-10")).toEqual({ from: "2026-10-22", to: "2026-10-31" });
+  });
+});
+
+describe("umbral de ventas a distancia UE", () => {
+  it("solo cuenta ventas a otros países UE, sin IVA", async () => {
+    const { euDistanceSales } = await import("..");
+    expect(
+      euDistanceSales([
+        { country: "DE", netRevenue: 100 },
+        { country: "IT", netRevenue: 50 },
+        { country: "ES", netRevenue: 999 },
+        { country: "CH", netRevenue: 999 },
+        { country: null, netRevenue: 999 },
+      ]),
+    ).toBe(150);
   });
 });

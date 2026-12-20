@@ -29,10 +29,18 @@ export function SettingsForm({ s }: { s: CalcSettings }) {
   return (
     <form action={action} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="label">Régimen de IVA</label>
+          <select name="vatRegime" className="input" defaultValue={s.vatRegime}>
+            <option value="origin">No estoy en OSS: IVA español (ES) en todas las ventas UE</option>
+            <option value="oss">Estoy en OSS: IVA del país del cliente</option>
+          </select>
+          <p className="mt-1 text-xs text-zinc-500">Sin OSS solo vale mientras tus ventas a otros países UE no pasen de 10.000 €/año (sumando las dos tiendas). El dashboard te avisa al acercarte.</p>
+        </div>
         <div>
           <label className="label">Tipos de IVA por país (%)</label>
           <input name="vatRates" className="input" defaultValue={Object.entries(s.vatRates).map(([k, v]) => `${k}=${p100(v)}`).join(" ")} />
-          <p className="mt-1 text-xs text-zinc-500">OSS: se aplica el tipo del país del cliente. Ej.: DE=19 IT=22 ES=21 AT=20 FR=20</p>
+          <p className="mt-1 text-xs text-zinc-500">Sin OSS solo se usa ES. Con OSS, el del país del cliente. Ej.: DE=19 IT=22 ES=21 AT=20 FR=20</p>
         </div>
         <div>
           <label className="label">IVA otros países UE (%)</label>
@@ -46,7 +54,7 @@ export function SettingsForm({ s }: { s: CalcSettings }) {
         <div>
           <label className="label">Cálculo del IVA</label>
           <select name="vatMode" className="input" defaultValue={s.vatMode}>
-            <option value="computed">Calcularlo con el tipo del país (recomendado, OSS)</option>
+            <option value="computed">Calcularlo yo con el régimen de arriba (recomendado)</option>
             <option value="shopify">Usar el IVA que informa Shopify en cada pedido</option>
           </select>
         </div>

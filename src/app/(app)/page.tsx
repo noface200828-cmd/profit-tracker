@@ -122,7 +122,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             ["− Descuentos", -t.discounts],
             ["− Reembolsos", -t.refunds],
             ["= Cobrado neto", t.netCollected],
-            ["− IVA (OSS)", -t.vat],
+            ["− IVA", -t.vat],
             ["− Comisiones pasarela", -t.gatewayFees],
             ["− Comisión transacción Shopify", -t.shopifyFees],
             ["− Coste producto", -t.cogsProduct],

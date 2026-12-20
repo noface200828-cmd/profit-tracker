@@ -32,8 +32,8 @@ export async function seedBase() {
     await db.insert(schema.expenses).values([
       { name: "Claude", category: "herramienta", amount: 90, period: "monthly", startDate: start },
       { name: "Higgsfield", category: "herramienta", amount: 0, period: "monthly", startDate: start, missingAmount: true },
-      { name: "Plan Shopify — Mondnah", category: "shopify", amount: 0, period: "monthly", startDate: start, storeId: "mondnah", missingAmount: true },
-      { name: "Plan Shopify — SpotHog", category: "shopify", amount: 0, period: "monthly", startDate: start, storeId: "spothog", missingAmount: true },
+      { name: "Plan Shopify — Mondnah", category: "shopify", amount: 22, period: "monthly", startDate: start, storeId: "mondnah" },
+      { name: "Plan Shopify — SpotHog", category: "shopify", amount: 22, period: "monthly", startDate: start, storeId: "spothog" },
     ]);
   }
 }

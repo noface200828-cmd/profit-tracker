@@ -26,6 +26,7 @@ Beneficio c/IVA  = Beneficio s/IVA − IVA
 - **COGS** = (coste producto + manipulación) × unidades + envío del proveedor según país (tarifa de la 1ª unidad + tarifa "adicional" para el resto). Se usa el coste **vigente en la fecha del pedido** (historial). Si Printify informa el coste real del pedido, **ese manda**.
 - Las unidades reembolsadas **antes de enviarse** (restock tipo *cancel*) no generan COGS; el resto sí (en dropshipping la taza ya se ha pagado).
 - La comisión de pasarela no se devuelve al reembolsar (así funciona Shopify Payments).
+- **IVA**: por defecto régimen **sin OSS** (IVA español 21 % en toda la UE). Si te das de alta en OSS, cámbialo en Ajustes y se aplicará el tipo del país del cliente. El dashboard avisa al acercarte a los 10.000 €/año de ventas a otros países UE.
 - **Gastos fijos**: mensual = importe / días del mes, anual = importe / días del año, puntual = todo el día de la fecha. Los compartidos se reparten a partes iguales entre tiendas.
 - **Punto de equilibrio diario** = gastos fijos por día / (beneficio de contribución por € vendido).
 - Producto sin coste → el pedido se marca como **estimado/incompleto** y sale un aviso, pero no se rompe nada.

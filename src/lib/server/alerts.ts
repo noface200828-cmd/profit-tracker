@@ -1,6 +1,10 @@
 import { and, eq, gte, like, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import type { OrderProfit } from "@/lib/calc";
+import { euDistanceSales, EU_DISTANCE_SALES_THRESHOLD, type OrderProfit } from "@/lib/calc";
+import { eur } from "@/lib/format";
+import { todayMadrid } from "@/lib/range";
+import { getOrderProfits } from "./data";
+import { getCalcSettings } from "./settings";
 
 export interface Alert {
   tone: "amber" | "rose" | "sky";
@@ -62,6 +66,24 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
 
   const fallback = orders.filter((o) => o.usedFeeFallback).length;
   if (fallback) out.push({ tone: "sky", title: `${fallback} pedidos con comisión estimada (regla % + fijo)`, detail: "Shopify no informó la comisión real (p. ej. PayPal)." });
+
+  // Sin OSS: vigilar el umbral de 10.000 € de ventas a otros países UE (año natural, ambas tiendas).
+  const settings = await getCalcSettings();
+  if (settings.vatRegime === "origin") {
+    const today = todayMadrid();
+    const ytd = euDistanceSales(await getOrderProfits(today.slice(0, 4) + "-01-01", today));
+    const ratio = ytd / EU_DISTANCE_SALES_THRESHOLD;
+    if (ratio >= 0.5)
+      out.push({
+        tone: ratio >= 0.8 ? "rose" : "amber",
+        title: `Ventas a otros países UE este año: ${eur(ytd)} de ${eur(EU_DISTANCE_SALES_THRESHOLD)}`,
+        detail:
+          ratio >= 1
+            ? "Has pasado el umbral: tienes que darte de alta en OSS y aplicar el IVA del país del cliente."
+            : "Al llegar a 10.000 € tendrás que darte de alta en OSS. Consúltalo con tu gestor.",
+        href: "/ajustes",
+      });
+  }
 
   const demo = await db.select({ n: sql<number>`count(*)` }).from(schema.orders).where(like(schema.orders.id, "demo:%"));
   if (Number(demo[0].n) > 0)

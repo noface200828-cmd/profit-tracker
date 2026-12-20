@@ -31,6 +31,7 @@ export async function saveSettings(_p: Result, form: FormData): Promise<Result> 
     return { ok: false, message: "Revisa las reglas de comisión" };
   await saveCalcSettings({
     vatRates,
+    vatRegime: form.get("vatRegime") === "oss" ? "oss" : "origin",
     defaultEuVatRate: pctIn(form.get("defaultEuVatRate")),
     pricesIncludeVat: form.get("pricesIncludeVat") === "on",
     vatMode: form.get("vatMode") === "shopify" ? "shopify" : "computed",
