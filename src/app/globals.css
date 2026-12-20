@@ -11,8 +11,9 @@
   color-scheme: dark;
 }
 
+/* Paleta Nyxus: negro puro + blanco, grises solo para superficies y texto secundario. */
 body {
-  @apply bg-zinc-950 text-zinc-100 antialiased;
+  @apply bg-black text-white antialiased;
   font-feature-settings: "tnum" 1, "cv11" 1;
 }
 
@@ -22,18 +23,29 @@ body {
 }
 
 .card {
-  @apply rounded-2xl border border-zinc-800/80 bg-zinc-900/60;
+  @apply rounded-2xl border border-zinc-900 bg-[#0b0b0b];
 }
 
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm font-medium text-zinc-100 transition hover:bg-zinc-700 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm font-medium text-white transition hover:border-zinc-600 disabled:opacity-50;
 }
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50;
 }
 .input {
-  @apply w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500;
+  @apply w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white;
 }
 .label {
   @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+}
+
+/* Segmentado blanco/negro (selector de tienda, IVA, etc.) */
+.seg {
+  @apply flex rounded-xl border border-zinc-800 bg-black p-0.5 text-sm;
+}
+.seg-btn {
+  @apply rounded-lg px-3 py-1.5 text-zinc-400 transition hover:text-white;
+}
+.seg-btn-on {
+  @apply rounded-lg bg-white px-3 py-1.5 font-semibold text-black;
 }

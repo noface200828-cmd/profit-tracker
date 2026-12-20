@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { BottomNav, SideNav } from "@/components/nav";
@@ -10,11 +11,11 @@ import { getStores } from "@/lib/server/data";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-zinc-900 p-4 lg:flex">
-        <div className="mb-6 px-3">
-          <div className="text-base font-semibold">Profit Tracker</div>
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-zinc-900 bg-black p-4 lg:flex">
+        <Link href="/" className="mb-6 block px-3">
+          <div className="text-base font-semibold tracking-tight">Profit Tracker</div>
           <div className="text-xs text-zinc-500">{(await getStores()).map((s) => s.name).join(" · ")}</div>
-        </div>
+        </Link>
         <Suspense>
           <SideNav />
         </Suspense>
@@ -24,7 +25,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </button>
         </form>
       </aside>
-      <main className="min-w-0 flex-1 px-3 pb-24 pt-3 sm:px-6 lg:pb-10 lg:pt-6">{children}</main>
+      <main className="min-w-0 flex-1 px-3 pb-24 pt-3 sm:px-6 lg:pb-10 lg:pt-6">
+        <Link href="/" className="mb-3 block text-base font-semibold tracking-tight lg:hidden">Profit Tracker</Link>
+        {children}
+      </main>
       <Suspense>
         <BottomNav />
       </Suspense>

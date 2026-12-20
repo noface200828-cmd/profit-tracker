@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Package, Receipt, Settings, ShoppingBag, Wallet } from "lucide-react";
+import { BarChart3, Package, Receipt, Settings, Wallet } from "lucide-react";
 import clsx from "clsx";
 
 export const NAV = [
   { href: "/", label: "Resumen", icon: BarChart3 },
-  { href: "/pedidos", label: "Pedidos", icon: ShoppingBag },
   { href: "/productos", label: "Productos", icon: Package },
   { href: "/costes", label: "Costes", icon: Receipt },
   { href: "/gastos", label: "Gastos", icon: Wallet },
@@ -39,7 +38,7 @@ export function SideNav() {
             href={withKeep(href)}
             className={clsx(
               "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
-              active ? "bg-zinc-800 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200",
+              active ? "bg-white font-semibold text-black" : "text-zinc-400 hover:text-white",
             )}
           >
             <Icon className="h-4 w-4" />
@@ -55,14 +54,14 @@ export function BottomNav() {
   const path = usePathname();
   const withKeep = useKeep();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
       {NAV.map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link
             key={href}
             href={withKeep(href)}
-            className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-emerald-400" : "text-zinc-500")}
+            className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-white" : "text-zinc-600")}
           >
             <Icon className="h-5 w-5" />
             {label}
