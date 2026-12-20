@@ -25,6 +25,7 @@ export const ORDER_FIELDS = `
       quantity
       originalUnitPriceSet { ${MONEY} }
       totalDiscountSet { ${MONEY} }
+      discountAllocations { allocatedAmountSet { ${MONEY} } }
       variant { id }
       product { id }
     }

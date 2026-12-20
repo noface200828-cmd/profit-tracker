@@ -1,12 +1,38 @@
 import type { OrderLine, Refund, Transaction } from "@/lib/calc";
 
+import type { RateFor } from "./fx";
+
 /**
- * Convierte un pedido de la GraphQL Admin API a nuestra fila de BD.
- * Usamos SIEMPRE shopMoney (moneda de la tienda, EUR): las comisiones y los
- * payouts van en esa moneda, así que fxRateToEur = 1 salvo tiendas en otra moneda.
+ * Convierte un pedido de la GraphQL Admin API a nuestra fila de BD, con TODOS
+ * los importes ya en EUR (fxRateToEur = 1). Cómo elegimos el importe:
+ *  1. Si la tienda trabaja en EUR -> shopMoney.
+ *  2. Si no, pero el cliente pagó en EUR -> presentmentMoney (lo que pagó de verdad).
+ *  3. Si ninguno es EUR -> shopMoney × cambio BCE del día del pedido.
+ * Las comisiones traen su propia moneda: se convierten aparte si no son EUR.
  */
-type Money = { shopMoney: { amount: string; currencyCode: string } };
-const amt = (m: Money | null | undefined) => (m ? Number(m.shopMoney.amount) : 0);
+type MoneyBag = { amount: string; currencyCode: string };
+type Money = { shopMoney: MoneyBag; presentmentMoney?: MoneyBag | null };
+
+export function orderDay(o: { processedAt: string }) {
+  return o.processedAt.slice(0, 10);
+}
+
+/** Monedas (y día) que hacen falta para convertir este pedido a EUR. */
+export function fxNeeds(o: GqlOrder): { currency: string; day: string }[] {
+  const day = orderDay(o);
+  const out: { currency: string; day: string }[] = [];
+  if (moneyMode(o) === "convert") out.push({ currency: o.currencyCode, day });
+  for (const t of o.transactions)
+    for (const f of t.fees)
+      if (f.amount.currencyCode !== "EUR") out.push({ currency: f.amount.currencyCode, day });
+  return out;
+}
+
+function moneyMode(o: GqlOrder): "shop" | "presentment" | "convert" {
+  if (o.currencyCode === "EUR") return "shop";
+  if (o.presentmentCurrencyCode === "EUR") return "presentment";
+  return "convert";
+}
 
 export interface GqlOrder {
   id: string;
@@ -18,6 +44,7 @@ export interface GqlOrder {
   test: boolean;
   taxesIncluded: boolean;
   currencyCode: string;
+  presentmentCurrencyCode?: string | null;
   displayFinancialStatus: string | null;
   displayFulfillmentStatus: string;
   totalTaxSet: Money | null;
@@ -32,6 +59,7 @@ export interface GqlOrder {
       quantity: number;
       originalUnitPriceSet: Money;
       totalDiscountSet: Money;
+      discountAllocations?: { allocatedAmountSet: Money }[];
       variant: { id: string } | null;
       product: { id: string } | null;
     }[];
@@ -59,16 +87,40 @@ export interface GqlOrder {
   }[];
 }
 
-export function mapOrder(o: GqlOrder, storeId: string, fxRateToEur = 1) {
-  const lines: OrderLine[] = o.lineItems.nodes.map((l) => ({
-    variantKey: l.variant?.id ?? null,
-    productKey: l.product?.id ?? null,
-    title: l.title,
-    variantTitle: l.variantTitle,
-    quantity: l.quantity,
-    unitPrice: amt(l.originalUnitPriceSet),
-    discount: amt(l.totalDiscountSet),
-  }));
+/** Clave estable para líneas sin variante en Shopify (producto borrado o personalizado). */
+export function customKeys(storeId: string, title: string, variantTitle: string | null) {
+  const slug = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+  const product = `custom:${storeId}:${slug(title)}`;
+  return { productKey: product, variantKey: `${product}|${slug(variantTitle ?? "")}` };
+}
+
+export function mapOrder(o: GqlOrder, storeId: string, rateFor: RateFor = () => 1) {
+  const mode = moneyMode(o);
+  const day = orderDay(o);
+  const amt = (m: Money | null | undefined): number => {
+    if (!m) return 0;
+    if (mode === "shop") return Number(m.shopMoney.amount);
+    if (mode === "presentment" && m.presentmentMoney?.currencyCode === "EUR") return Number(m.presentmentMoney.amount);
+    return Number(m.shopMoney.amount) * rateFor(m.shopMoney.currencyCode, day);
+  };
+  const lines: OrderLine[] = o.lineItems.nodes.map((l) => {
+    const keys = l.variant?.id
+      ? { variantKey: l.variant.id, productKey: l.product?.id ?? null }
+      : customKeys(storeId, l.title, l.variantTitle);
+    // discountAllocations recoge TODOS los descuentos aplicados a la línea (también los
+    // de pedido repartidos); totalDiscountSet se queda corto con algunos códigos.
+    const discount = l.discountAllocations
+      ? l.discountAllocations.reduce((a, d) => a + amt(d.allocatedAmountSet), 0)
+      : amt(l.totalDiscountSet);
+    return {
+      ...keys,
+      title: l.title,
+      variantTitle: l.variantTitle,
+      quantity: l.quantity,
+      unitPrice: amt(l.originalUnitPriceSet),
+      discount,
+    };
+  });
   const shippingCharged = o.shippingLines.nodes.reduce((a, s) => a + amt(s.originalPriceSet), 0);
   const shippingDiscounted = o.shippingLines.nodes.reduce((a, s) => a + amt(s.discountedPriceSet), 0);
   const refunds: Refund[] = o.refunds.map((r) => ({
@@ -88,7 +140,9 @@ export function mapOrder(o: GqlOrder, storeId: string, fxRateToEur = 1) {
     status: t.status,
     gateway: t.gateway ?? "unknown",
     amount: amt(t.amountSet),
-    fee: t.fees.length ? t.fees.reduce((a, f) => a + Number(f.amount.amount), 0) : null,
+    fee: t.fees.length
+      ? t.fees.reduce((a, f) => a + Number(f.amount.amount) * rateFor(f.amount.currencyCode, day), 0)
+      : null,
   }));
   return {
     id: o.id,
@@ -97,8 +151,8 @@ export function mapOrder(o: GqlOrder, storeId: string, fxRateToEur = 1) {
     name: o.name,
     processedAt: new Date(o.processedAt),
     updatedAt: new Date(o.updatedAt),
-    currency: o.currencyCode,
-    fxRateToEur,
+    currency: "EUR", // importes ya convertidos a EUR arriba
+    fxRateToEur: 1,
     countryCode: o.shippingAddress?.countryCodeV2 ?? o.billingAddress?.countryCodeV2 ?? null,
     taxesIncluded: o.taxesIncluded,
     shippingCharged,

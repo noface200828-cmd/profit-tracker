@@ -1,7 +1,8 @@
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { credsFor, shopifyGraphql, type ShopCreds } from "./client";
-import { mapOrder, type GqlOrder, type GqlProduct } from "./map";
+import { preloadRates } from "./fx";
+import { fxNeeds, mapOrder, type GqlOrder, type GqlProduct } from "./map";
 import { ORDERS_QUERY, ORDER_QUERY, PRODUCTS_QUERY, PRODUCT_QUERY } from "./queries";
 
 type Store = typeof schema.stores.$inferSelect;
@@ -95,7 +96,7 @@ export async function syncProductById(store: Store, gid: string) {
 
 export async function upsertOrder(storeId: string, o: GqlOrder) {
   const db = await getDb();
-  const row = mapOrder(o, storeId);
+  const row = mapOrder(o, storeId, await preloadRates(fxNeeds(o)));
   await db.insert(schema.orders).values(row).onConflictDoUpdate({ target: schema.orders.id, set: row });
   // Variantes que aparecen en pedidos pero no conocemos (producto ya borrado): las creamos para poder asignarles coste.
   const missing = row.lines.filter((l) => l.variantKey && l.productKey);
