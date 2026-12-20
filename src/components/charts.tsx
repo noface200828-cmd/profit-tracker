@@ -15,9 +15,21 @@ import {
 import type { DailyPoint, WaterfallStep } from "@/lib/calc";
 import { eur, eurShort } from "@/lib/format";
 
+/** Paleta blanco/negro: ingresos gris claro, costes gris oscuro, beneficio blanco; rojo solo para negativos. */
+const C = {
+  grid: "#1c1c1f",
+  axis: "#71717a",
+  revenue: "#a1a1aa",
+  costs: "#3f3f46",
+  step: "#52525b",
+  profit: "#ffffff",
+  negative: "#f87171",
+};
+
 const tooltipStyle = {
-  contentStyle: { background: "#18181b", border: "1px solid #3f3f46", borderRadius: 12, fontSize: 12 },
+  contentStyle: { background: "#000", border: "1px solid #3f3f46", borderRadius: 12, fontSize: 12, color: "#fff" },
   labelStyle: { color: "#a1a1aa" },
+  itemStyle: { color: "#fff" },
 };
 
 const shortDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -33,13 +45,13 @@ export function DailyChart({ data, view }: { data: DailyPoint[]; view: "con" | "
     <div className="h-64 sm:h-72">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={rows} margin={{ left: -10, right: 8, top: 8 }}>
-          <CartesianGrid stroke="#27272a" vertical={false} />
-          <XAxis dataKey="day" tickFormatter={shortDay} tick={{ fill: "#71717a", fontSize: 11 }} minTickGap={16} />
-          <YAxis tickFormatter={(v) => eurShort(v)} tick={{ fill: "#71717a", fontSize: 11 }} width={56} />
-          <Tooltip {...tooltipStyle} formatter={(v) => eur(Number(v))} labelFormatter={(l) => shortDay(String(l))} />
-          <Bar dataKey="Ingresos" fill="#3f3f46" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Costes" fill="#f43f5e" fillOpacity={0.55} radius={[4, 4, 0, 0]} />
-          <Line dataKey="Beneficio" stroke={view === "con" ? "#34d399" : "#38bdf8"} strokeWidth={2.5} dot={false} />
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="day" tickFormatter={shortDay} tick={{ fill: C.axis, fontSize: 11 }} stroke={C.grid} minTickGap={16} />
+          <YAxis tickFormatter={(v) => eurShort(v)} tick={{ fill: C.axis, fontSize: 11 }} stroke={C.grid} width={56} />
+          <Tooltip {...tooltipStyle} formatter={(v) => eur(Number(v))} labelFormatter={(l) => shortDay(String(l))} cursor={{ fill: "#ffffff0d" }} />
+          <Bar dataKey="Ingresos" fill={C.revenue} radius={[3, 3, 0, 0]} />
+          <Bar dataKey="Costes" fill={C.costs} radius={[3, 3, 0, 0]} />
+          <Line dataKey="Beneficio" stroke={C.profit} strokeWidth={2.5} dot={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -67,21 +79,20 @@ export function WaterfallChart({ steps }: { steps: WaterfallStep[] }) {
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ left: -10, right: 8, top: 8, bottom: 30 }}>
-          <CartesianGrid stroke="#27272a" vertical={false} />
-          <XAxis dataKey="label" tick={{ fill: "#a1a1aa", fontSize: 10 }} interval={0} angle={-35} textAnchor="end" height={50} />
-          <YAxis tickFormatter={(v) => eurShort(v)} tick={{ fill: "#71717a", fontSize: 11 }} width={56} />
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="label" tick={{ fill: "#a1a1aa", fontSize: 10 }} stroke={C.grid} interval={0} angle={-35} textAnchor="end" height={50} />
+          <YAxis tickFormatter={(v) => eurShort(v)} tick={{ fill: C.axis, fontSize: 11 }} stroke={C.grid} width={56} />
           <Tooltip
             {...tooltipStyle}
             formatter={(_v, _n, item) => [eur((item?.payload as { raw: number }).raw), ""]}
-            cursor={{ fill: "#27272a55" }}
+            cursor={{ fill: "#ffffff0d" }}
           />
           <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
           <Bar dataKey="value" stackId="w" radius={[4, 4, 4, 4]}>
             {rows.map((r, i) => (
               <Cell
                 key={i}
-                fill={r.kind === "start" ? "#71717a" : r.kind === "end" ? (r.raw >= 0 ? "#34d399" : "#f43f5e") : "#f43f5e"}
-                fillOpacity={r.kind === "minus" ? 0.7 : 1}
+                fill={r.kind === "start" ? C.revenue : r.kind === "end" ? (r.raw >= 0 ? C.profit : C.negative) : C.step}
               />
             ))}
           </Bar>

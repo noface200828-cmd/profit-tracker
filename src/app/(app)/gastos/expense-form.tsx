@@ -43,7 +43,7 @@ export function ExpenseForm({
       </div>
       <div>
         <label className="label">Importe</label>
-        <input name="amount" inputMode="decimal" className="input" defaultValue={value?.amount ?? ""} placeholder="vacío = pendiente" />
+        <input name="amount" inputMode="decimal" className="input num" defaultValue={value?.amount ?? ""} placeholder="vacío = pendiente" />
       </div>
       <div>
         <label className="label">Moneda</label>
@@ -53,27 +53,12 @@ export function ExpenseForm({
         </select>
       </div>
       <div>
-        <label className="label">Periodicidad</label>
+        <label className="label">Cada cuánto</label>
         <select name="period" className="input" defaultValue={value?.period ?? "monthly"}>
           <option value="monthly">Mensual</option>
           <option value="yearly">Anual</option>
-          <option value="once">Puntual</option>
+          <option value="once">Una vez</option>
         </select>
-      </div>
-      <div>
-        <label className="label">Tienda</label>
-        <select name="storeId" className="input" defaultValue={value?.storeId ?? ""}>
-          <option value="">Repartido entre todas</option>
-          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label">Inicio (o fecha si es puntual)</label>
-        <input type="date" name="startDate" className="input" required defaultValue={value?.startDate ?? today} />
-      </div>
-      <div>
-        <label className="label">Fin (opcional)</label>
-        <input type="date" name="endDate" className="input" defaultValue={value?.endDate ?? ""} />
       </div>
       <div>
         <label className="label">Categoría</label>
@@ -85,13 +70,29 @@ export function ExpenseForm({
           <option value="otros">Otros</option>
         </select>
       </div>
-      <div>
-        <label className="label">Cambio a EUR (si no es EUR)</label>
-        <input name="fxRateToEur" inputMode="decimal" className="input" defaultValue={value?.fxRateToEur ?? 1} />
+      <div className="col-span-2">
+        <label className="label">Tienda</label>
+        <select name="storeId" className="input" defaultValue={value?.storeId ?? ""}>
+          <option value="">Repartido entre todas</option>
+          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
       </div>
-      <div className="col-span-2 flex items-end gap-3 sm:col-span-2">
-        <button className="btn-primary" disabled={pending}>{pending ? "Guardando…" : value?.id ? "Guardar" : "Añadir gasto"}</button>
-        {state?.error && <span className="text-sm text-rose-400">{state.error}</span>}
+      <div>
+        <label className="label">Desde</label>
+        <input type="date" name="startDate" className="input" required defaultValue={value?.startDate ?? today} />
+      </div>
+      <div>
+        <label className="label">Hasta (opcional)</label>
+        <input type="date" name="endDate" className="input" defaultValue={value?.endDate ?? ""} />
+      </div>
+      <div className="col-span-2">
+        <label className="label">Cambio a EUR</label>
+        <input name="fxRateToEur" inputMode="decimal" className="input num" defaultValue={value?.fxRateToEur ?? 1} />
+        <p className="mt-1 text-[11px] text-zinc-500">Solo si no pagas en euros. Si es puntual, «Desde» es el día del pago.</p>
+      </div>
+      <div className="col-span-2 flex flex-col gap-2 sm:col-span-4 sm:flex-row sm:items-center">
+        <button className="btn-primary w-full sm:w-auto" disabled={pending}>{pending ? "Guardando…" : value?.id ? "Guardar cambios" : "Añadir gasto"}</button>
+        {state?.error && <span className="text-sm text-red-400">{state.error}</span>}
       </div>
     </form>
   );

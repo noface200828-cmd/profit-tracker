@@ -48,6 +48,14 @@ export const products = pgTable(
     imageUrl: text("image_url"),
     createdAt: timestamp("created_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
+    /**
+     * Estado de testeo que marca el dueño (o Claude): "active" (corriendo) | "killed" (muerto).
+     * null = se deduce del estado de Shopify (ACTIVE -> active; el resto -> killed).
+     * Shopify nunca lo sobrescribe.
+     */
+    trackStatus: text("track_status").$type<"active" | "killed">(),
+    testedFrom: date("tested_from"),
+    killedAt: date("killed_at"),
   },
   (t) => [index("products_store_idx").on(t.storeId)],
 );

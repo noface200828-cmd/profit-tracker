@@ -23,20 +23,28 @@ export default async function ExpensesPage() {
   });
   const perDay = items.reduce((a, e) => a + e.perDay, 0);
   const storeOpts = stores.map((s) => ({ id: s.id, name: s.name }));
+  const monthly = perDay * 30.44;
+  const pending = items.filter((e) => e.missingAmount).length;
+  const active = items.filter((e) => e.perDay > 0).length;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <PageHeader title="Gastos fijos y herramientas" subtitle="Se prorratean por día en los informes. Los compartidos se reparten a partes iguales entre tiendas." />
-      <div className="grid grid-cols-2 gap-3">
-        <div className="card p-4">
-          <div className="text-xs text-zinc-400">Gastos fijos activos</div>
-          <div className="num text-xl font-semibold">{eur(perDay)}/día</div>
+      <PageHeader title="Gastos fijos y herramientas" subtitle="Lo que pagas cada mes o cada año. Se reparte por día en los informes; los gastos compartidos se dividen a partes iguales entre las tiendas." />
+      <div className="card grid grid-cols-3">
+        <div className="border-r border-zinc-900 p-3 sm:p-4">
+          <div className="text-xs text-zinc-400">Total al mes</div>
+          <div className="num mt-1 text-lg font-semibold sm:text-2xl text-white">{eur(monthly)}</div>
         </div>
-        <div className="card p-4">
-          <div className="text-xs text-zinc-400">Equivale a</div>
-          <div className="num text-xl font-semibold">{eur(perDay * 30.44)}/mes</div>
+        <div className="border-r border-zinc-900 p-3 sm:p-4">
+          <div className="text-xs text-zinc-400">Al día</div>
+          <div className="num mt-1 text-lg font-semibold sm:text-2xl text-zinc-300">{eur(perDay)}</div>
+        </div>
+        <div className="p-3 sm:p-4">
+          <div className="text-xs text-zinc-400">Gastos activos</div>
+          <div className="num mt-1 text-lg font-semibold sm:text-2xl text-zinc-300">{active}</div>
+          {pending > 0 && <div className="text-xs text-zinc-500">{pending} sin importe todavía</div>}
         </div>
       </div>
-      <Card title="Gastos">
+      <Card title={`Gastos (${items.length})`}>
         <ExpenseList items={items} stores={storeOpts} />
       </Card>
       <Card title="Añadir gasto">

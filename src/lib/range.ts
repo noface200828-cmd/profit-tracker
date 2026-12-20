@@ -6,45 +6,69 @@ export const TZ = "Europe/Madrid";
 export const RANGE_PRESETS = [
   { id: "today", label: "Hoy" },
   { id: "yesterday", label: "Ayer" },
-  { id: "7d", label: "7 días" },
-  { id: "30d", label: "30 días" },
+  { id: "7d", label: "Últimos 7 días" },
+  { id: "30d", label: "Últimos 30 días" },
+  { id: "90d", label: "Últimos 90 días" },
+  { id: "365d", label: "Últimos 365 días" },
   { id: "month", label: "Este mes" },
   { id: "lastmonth", label: "Mes pasado" },
+  { id: "year", label: "Este año" },
+  { id: "lastyear", label: "Año pasado" },
   { id: "custom", label: "Personalizado" },
 ] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number]["id"];
+export type FixedPreset = Exclude<RangePreset, "custom">;
 
 export function todayMadrid(): string {
   return formatInTimeZone(new Date(), TZ, "yyyy-MM-dd");
 }
 
-const isDay = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const isDay = (s: string | undefined | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+/** Rango (yyyy-mm-dd, ambos incluidos) de un preset fijo, relativo a `today`. Sin dependencias de zona: sirve en cliente. */
+export function presetRange(preset: FixedPreset, today: string): { from: string; to: string } {
+  switch (preset) {
+    case "today":
+      return { from: today, to: today };
+    case "yesterday": {
+      const y = addDays(today, -1);
+      return { from: y, to: y };
+    }
+    case "7d":
+      return { from: addDays(today, -6), to: today };
+    case "90d":
+      return { from: addDays(today, -89), to: today };
+    case "365d":
+      return { from: addDays(today, -364), to: today };
+    case "month":
+      return { from: today.slice(0, 8) + "01", to: today };
+    case "lastmonth": {
+      const lastPrev = addDays(today.slice(0, 8) + "01", -1);
+      return { from: lastPrev.slice(0, 8) + "01", to: lastPrev };
+    }
+    case "year":
+      return { from: today.slice(0, 4) + "-01-01", to: today };
+    case "lastyear": {
+      const y = String(Number(today.slice(0, 4)) - 1);
+      return { from: `${y}-01-01`, to: `${y}-12-31` };
+    }
+    case "30d":
+    default:
+      return { from: addDays(today, -29), to: today };
+  }
+}
+
+const FIXED = new Set<string>(RANGE_PRESETS.map((r) => r.id).filter((id) => id !== "custom"));
 
 export function resolveRange(preset: string | undefined, from?: string, to?: string) {
   const today = todayMadrid();
-  const p = (preset ?? "30d") as RangePreset;
-  switch (p) {
-    case "today":
-      return { preset: p, from: today, to: today };
-    case "yesterday": {
-      const y = addDays(today, -1);
-      return { preset: p, from: y, to: y };
-    }
-    case "7d":
-      return { preset: p, from: addDays(today, -6), to: today };
-    case "month":
-      return { preset: p, from: today.slice(0, 8) + "01", to: today };
-    case "lastmonth": {
-      const firstThis = today.slice(0, 8) + "01";
-      const lastPrev = addDays(firstThis, -1);
-      return { preset: p, from: lastPrev.slice(0, 8) + "01", to: lastPrev };
-    }
-    case "custom":
-      if (isDay(from) && isDay(to) && from <= to) return { preset: p, from, to };
-      return { preset: "30d" as const, from: addDays(today, -29), to: today };
-    default:
-      return { preset: "30d" as const, from: addDays(today, -29), to: today };
+  const p = preset ?? "30d";
+  if (p === "custom") {
+    if (isDay(from) && isDay(to) && from <= to && from <= today) return { preset: "custom" as RangePreset, from, to: to > today ? today : to };
+  } else if (FIXED.has(p)) {
+    return { preset: p as RangePreset, ...presetRange(p as FixedPreset, today) };
   }
+  return { preset: "30d" as RangePreset, ...presetRange("30d", today) };
 }
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;

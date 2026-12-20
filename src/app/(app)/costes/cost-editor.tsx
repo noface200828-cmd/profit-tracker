@@ -18,16 +18,20 @@ type Draft = {
   supplierId: string;
 };
 
-const FIELDS: { k: keyof Draft; label: string; group?: string }[] = [
-  { k: "productCost", label: "Producto" },
-  { k: "handlingCost", label: "Manip." },
-  { k: "DE_f", label: "1ª", group: "Envío DE" },
-  { k: "DE_a", label: "+1", group: "Envío DE" },
-  { k: "IT_f", label: "1ª", group: "Envío IT" },
-  { k: "IT_a", label: "+1", group: "Envío IT" },
-  { k: "REST_f", label: "1ª", group: "Envío resto" },
-  { k: "REST_a", label: "+1", group: "Envío resto" },
+type Field = { k: keyof Draft; label: string; group: string };
+const FIELDS: Field[] = [
+  { k: "productCost", label: "Coste producto", group: "Coste producto" },
+  { k: "handlingCost", label: "Manipulación", group: "Manipulación" },
+  { k: "DE_f", label: "1ª unidad", group: "Envío a Alemania" },
+  { k: "DE_a", label: "cada unidad extra", group: "Envío a Alemania" },
+  { k: "IT_f", label: "1ª unidad", group: "Envío a Italia" },
+  { k: "IT_a", label: "cada unidad extra", group: "Envío a Italia" },
+  { k: "REST_f", label: "1ª unidad", group: "Envío resto de países" },
+  { k: "REST_a", label: "cada unidad extra", group: "Envío resto de países" },
 ];
+const SHIP_GROUPS = ["Envío a Alemania", "Envío a Italia", "Envío resto de países"];
+
+type Group = { key: string; productTitle: string; storeName: string; rows: CostRow[] };
 
 const s = (n: number | undefined) => (n == null ? "" : String(n).replace(".", ","));
 const toDraft = (r: CostRow): Draft => {
@@ -79,6 +83,22 @@ export function CostEditor({
     [rows, store, onlyMissing, q],
   );
   const missingCount = rows.filter((r) => !r.current).length;
+  const groups = useMemo(() => {
+    const out: Group[] = [];
+    const idx = new Map<string, Group>();
+    for (const r of visible) {
+      const key = `${r.storeId}|${r.productTitle}`;
+      let g = idx.get(key);
+      if (!g) {
+        g = { key, productTitle: r.productTitle, storeName: r.storeName, rows: [] };
+        idx.set(key, g);
+        out.push(g);
+      }
+      g.rows.push(r);
+    }
+    return out;
+  }, [visible]);
+  const multiStore = stores.length > 1;
 
   const set = (id: string, k: keyof Draft, v: string) => {
     setDrafts((d) => ({ ...d, [id]: { ...d[id], [k]: v } }));
@@ -134,113 +154,224 @@ export function CostEditor({
     });
   };
 
+  const input = (r: CostRow, f: Field, className?: string) => {
+    const d = drafts[r.variantId];
+    return (
+      <input
+        inputMode="decimal"
+        placeholder="—"
+        className={clsx("input num px-2 py-1 text-right", className)}
+        value={d[f.k]}
+        onChange={(e) => set(r.variantId, f.k, e.target.value)}
+        aria-label={`${f.group}${f.group === f.label ? "" : ` (${f.label})`} — ${r.productTitle} ${r.variantTitle}`}
+      />
+    );
+  };
+  const supplierSelect = (r: CostRow, className?: string) => (
+    <select
+      className={clsx("input px-2 py-1", className)}
+      value={drafts[r.variantId].supplierId}
+      onChange={(e) => set(r.variantId, "supplierId", e.target.value)}
+      aria-label={`Proveedor — ${r.productTitle} ${r.variantTitle}`}
+    >
+      <option value="">—</option>
+      {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>
+  );
+  const status = (r: CostRow) =>
+    r.current ? (
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-400">con coste</span>
+    ) : (
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-white bg-white px-1.5 py-0.5 text-[11px] font-semibold text-black">sin coste</span>
+    );
+  const variantMeta = (r: CostRow) => (
+    <>
+      {r.price != null && <span>PVP {String(r.price).replace(".", ",")} €</span>}
+      {r.sku && <span> · {r.sku}</span>}
+      {r.history.length > 1 && (
+        <span title={r.history.map((h) => `${h.effectiveFrom}: ${h.productCost} €`).join("\n")}>
+          {" "}· {r.history.length} versiones
+        </span>
+      )}
+    </>
+  );
+  const groupHead = (g: Group) => {
+    const missing = g.rows.filter((r) => !r.current).length;
+    return (
+      <>
+        <span className="font-semibold text-white">{g.productTitle}</span>
+        <span className="text-xs text-zinc-500">
+          {multiStore && `${g.storeName} · `}
+          {g.rows.length} variante{g.rows.length > 1 ? "s" : ""}
+          {missing > 0 && ` · ${missing} sin coste`}
+        </span>
+      </>
+    );
+  };
+
   return (
     <div className="space-y-3">
       <div className="card flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-end">
-        <div>
+        <div className="sm:w-56">
           <label className="label">Buscar</label>
           <input className="input py-1.5" placeholder="Producto, variante o SKU" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        {multiStore && (
+          <div>
+            <label className="label">Tienda</label>
+            <select className="input py-1.5" value={store} onChange={(e) => setStore(e.target.value)}>
+              <option value="todas">Todas</option>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+        )}
         <div>
-          <label className="label">Tienda</label>
-          <select className="input py-1.5" value={store} onChange={(e) => setStore(e.target.value)}>
-            <option value="todas">Todas</option>
-            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </div>
-        <label className="flex items-center gap-2 pb-2 text-sm text-zinc-300">
-          <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
-          Solo sin coste ({missingCount})
-        </label>
-        <div>
-          <label className="label" title="Si cambias un coste existente, se guarda como nuevo registro del historial a partir de esta fecha. Los pedidos anteriores mantienen el coste antiguo.">
-            Nuevos costes vigentes desde ⓘ
+          <label className="label" title="Si cambias un coste que ya existía, el nuevo vale a partir de esta fecha. Los pedidos anteriores siguen con el coste antiguo.">
+            Los cambios cuentan desde
           </label>
           <input type="date" className="input py-1.5" value={effective} onChange={(e) => setEffective(e.target.value)} />
         </div>
+        <label className="flex items-center gap-2 pb-2 text-sm text-zinc-300">
+          <input type="checkbox" className="accent-white" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
+          Ver solo las que no tienen coste ({missingCount})
+        </label>
         <div className="flex gap-2 sm:ml-auto">
-          <a href="/api/costes/csv" className="btn"><Download className="h-4 w-4" /> CSV</a>
+          <a href="/api/costes/csv" className="btn" title="Descargar todos los costes en una hoja (CSV)"><Download className="h-4 w-4" /> Exportar</a>
           <button className="btn-primary" onClick={save} disabled={saving || dirty.size === 0}>
-            {saving ? "Guardando…" : `Guardar${dirty.size ? ` (${dirty.size})` : ""}`}
+            {saving ? "Guardando…" : dirty.size ? `Guardar cambios (${dirty.size})` : "Guardar"}
           </button>
         </div>
       </div>
-      {msg && <p className={clsx("text-sm", msg.ok ? "text-emerald-400" : "text-rose-400")}>{msg.text}</p>}
+      {msg && <p className={clsx("text-sm", msg.ok ? "text-white" : "text-red-400")}>{msg.ok ? "✓ " : ""}{msg.text}</p>}
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="text-xs text-zinc-400">
-            <tr>
-              <th className="sticky left-0 bg-zinc-900 px-2 pt-2 text-left font-medium" rowSpan={2}>Variante</th>
-              <th className="px-1 pt-2 text-left font-medium" rowSpan={2}>Proveedor</th>
-              <th className="px-1 pt-2 font-medium" colSpan={2}>Coste unidad €</th>
-              <th className="px-1 pt-2 font-medium" colSpan={2}>Envío DE</th>
-              <th className="px-1 pt-2 font-medium" colSpan={2}>Envío IT</th>
-              <th className="px-1 pt-2 font-medium" colSpan={2}>Envío resto</th>
+      {/* Escritorio: tabla agrupada por producto */}
+      <div className="card hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[1080px] text-sm">
+          <thead className="text-xs">
+            <tr className="text-zinc-300">
+              <th className="px-3 pt-3 text-left font-medium" rowSpan={2}>Producto / variante</th>
+              <th className="px-1 pt-3 text-left font-medium" rowSpan={2}>Proveedor</th>
+              <th className="px-1 pt-3 text-right font-medium" rowSpan={2}>Coste<br />producto</th>
+              <th className="px-1 pt-3 text-right font-medium" rowSpan={2}>Manipu-<br />lación</th>
+              {SHIP_GROUPS.map((g) => (
+                <th key={g} className="border-l border-zinc-900 px-1 pt-3 text-center font-medium" colSpan={2}>{g}</th>
+              ))}
               <th rowSpan={2}></th>
             </tr>
-            <tr className="border-b border-zinc-800">
-              {FIELDS.map((f) => <th key={f.k} className="px-1 pb-2 font-normal text-zinc-500">{f.label}</th>)}
+            <tr className="border-b border-zinc-800 text-zinc-500">
+              {SHIP_GROUPS.map((g) => [
+                <th key={g + "f"} className="border-l border-zinc-900 px-1 pb-2 pt-1 text-center font-normal">1ª unidad</th>,
+                <th key={g + "a"} className="px-1 pb-2 pt-1 text-center font-normal">cada extra</th>,
+              ])}
             </tr>
           </thead>
-          <tbody>
-            {visible.map((r) => {
-              const d = drafts[r.variantId];
-              return (
-                <tr key={r.variantId} className={clsx("border-b border-zinc-900", dirty.has(r.variantId) && "bg-emerald-500/5")}>
-                  <td className="sticky left-0 max-w-[240px] bg-zinc-900 px-2 py-1.5">
-                    <div className="truncate" title={r.productTitle}>{r.productTitle}</div>
-                    <div className="truncate text-xs text-zinc-500">
-                      {r.storeName} · {r.variantTitle} {r.price != null && `· PVP ${String(r.price).replace(".", ",")} €`}
+          {groups.map((g) => (
+            <tbody key={g.key} className="border-b border-zinc-900 last:border-0">
+              <tr>
+                <td colSpan={11} className="px-3 pb-1 pt-3">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">{groupHead(g)}</div>
+                </td>
+              </tr>
+              {g.rows.map((r) => (
+                <tr key={r.variantId} className={clsx(dirty.has(r.variantId) && "bg-white/[0.04]")}>
+                  <td className="max-w-[260px] py-1.5 pl-7 pr-2">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-zinc-200" title={r.variantTitle}>{r.variantTitle}</span>
+                      {status(r)}
                     </div>
-                    {!r.current && <span className="text-[11px] text-amber-400">⚠ sin coste asignado</span>}
-                    {r.history.length > 1 && (
-                      <div className="text-[11px] text-zinc-500" title={r.history.map((h) => `${h.effectiveFrom}: ${h.productCost} €`).join("\n")}>
-                        {r.history.length} versiones · desde {r.current?.effectiveFrom === "2000-01-01" ? "siempre" : r.current?.effectiveFrom}
-                      </div>
-                    )}
+                    <div className="truncate text-[11px] text-zinc-500">{variantMeta(r)}</div>
                   </td>
-                  <td className="px-1">
-                    <select className="input min-w-[7.5rem] px-2 py-1" value={d.supplierId} onChange={(e) => set(r.variantId, "supplierId", e.target.value)}>
-                      <option value="">—</option>
-                      {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </td>
-                  {FIELDS.map((f) => (
-                    <td key={f.k} className="px-1">
-                      <input
-                        inputMode="decimal"
-                        className={clsx("input num w-[4.5rem] px-2 py-1 text-right", f.k === "productCost" && !d.productCost && "border-amber-500/60")}
-                        value={d[f.k]}
-                        onChange={(e) => set(r.variantId, f.k, e.target.value)}
-                        aria-label={`${f.group ?? "Coste"} ${f.label} — ${r.productTitle} ${r.variantTitle}`}
-                      />
+                  <td className="px-1">{supplierSelect(r, "min-w-[7.5rem]")}</td>
+                  {FIELDS.map((f, i) => (
+                    <td key={f.k} className={clsx("px-1", i >= 2 && i % 2 === 0 && "border-l border-zinc-900")}>
+                      {input(r, f, "w-[4.75rem]")}
                     </td>
                   ))}
-                  <td className="px-1">
-                    <button className="text-xs text-zinc-500 hover:text-zinc-200" title="Copiar estos envíos a las variantes visibles del mismo proveedor" onClick={() => copyShipping(r)}>
+                  <td className="px-2">
+                    <button className="whitespace-nowrap text-xs text-zinc-500 hover:text-white" title="Copiar estos envíos a todas las variantes visibles del mismo proveedor" onClick={() => copyShipping(r)}>
                       copiar envíos ↓
                     </button>
                   </td>
                 </tr>
-              );
-            })}
-            {visible.length === 0 && (
-              <tr><td colSpan={11} className="py-6 text-center text-zinc-500">No hay variantes con este filtro</td></tr>
-            )}
-          </tbody>
+              ))}
+            </tbody>
+          ))}
+          {groups.length === 0 && (
+            <tbody>
+              <tr><td colSpan={11} className="py-8 text-center text-zinc-500">{rows.length ? "No hay variantes con este filtro" : "Todavía no hay productos. Se importan desde Shopify en Ajustes."}</td></tr>
+            </tbody>
+          )}
         </table>
       </div>
 
-      <form action={importAction} className="card flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
-        <div className="text-sm text-zinc-300">
-          <Upload className="mr-1 inline h-4 w-4" /> Importar CSV
-          <span className="block text-xs text-zinc-500">Mismo formato que la exportación. Casa por variant_id o SKU. Coma o punto decimal.</span>
+      {/* Móvil: una ficha por producto, variantes debajo */}
+      <div className="space-y-3 md:hidden">
+        {groups.map((g) => (
+          <div key={g.key} className="card p-3">
+            <div className="mb-2 flex flex-col">{groupHead(g)}</div>
+            <div className="divide-y divide-zinc-900">
+              {g.rows.map((r) => (
+                <div key={r.variantId} className={clsx("-mx-3 px-3 py-3", dirty.has(r.variantId) && "bg-white/[0.04]")}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-medium text-zinc-200">{r.variantTitle}</span>
+                    {status(r)}
+                  </div>
+                  <div className="mb-2 text-[11px] text-zinc-500">{variantMeta(r)}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="col-span-2">
+                      <label className="label">Proveedor</label>
+                      {supplierSelect(r, "py-1.5")}
+                    </div>
+                    {FIELDS.slice(0, 2).map((f) => (
+                      <div key={f.k}>
+                        <label className="label">{f.label}</label>
+                        {input(r, f, "py-1.5")}
+                      </div>
+                    ))}
+                    {SHIP_GROUPS.map((sg) => (
+                      <div key={sg} className="col-span-2">
+                        <div className="label">{sg}</div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {FIELDS.filter((f) => f.group === sg).map((f) => (
+                            <div key={f.k} className="flex items-center gap-2">
+                              <span className="w-16 shrink-0 text-[11px] leading-tight text-zinc-500">{f.label}</span>
+                              {input(r, f, "py-1.5")}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <button className="mt-2 text-xs text-zinc-500 hover:text-white" onClick={() => copyShipping(r)}>
+                    Copiar estos envíos a las demás del mismo proveedor ↓
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        {groups.length === 0 && (
+          <p className="card p-6 text-center text-sm text-zinc-500">{rows.length ? "No hay variantes con este filtro" : "Todavía no hay productos. Se importan desde Shopify en Ajustes."}</p>
+        )}
+      </div>
+
+      {dirty.size > 0 && (
+        <div className="sticky bottom-20 z-10 flex justify-end lg:bottom-4">
+          <button className="btn-primary shadow-lg shadow-black" onClick={save} disabled={saving}>
+            {saving ? "Guardando…" : `Guardar cambios (${dirty.size})`}
+          </button>
         </div>
-        <input type="file" name="file" accept=".csv,text/csv" className="text-sm text-zinc-400 file:mr-2 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3 file:py-1.5 file:text-zinc-200" />
+      )}
+
+      <form action={importAction} className="card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        <div className="text-sm text-zinc-200">
+          <Upload className="mr-1 inline h-4 w-4" /> Importar desde una hoja (CSV)
+          <span className="block text-xs text-zinc-500">Usa el mismo formato que «Exportar». Se reconoce cada variante por su id o SKU. Vale coma o punto decimal.</span>
+        </div>
+        <input type="file" name="file" accept=".csv,text/csv" className="text-sm text-zinc-400 file:mr-2 file:rounded-lg file:border file:border-zinc-800 file:bg-black file:px-3 file:py-1.5 file:text-white" />
         <button className="btn sm:ml-auto" disabled={importing}>{importing ? "Importando…" : "Importar"}</button>
         {imp && (
-          <p className={clsx("whitespace-pre-line text-sm", imp.ok ? "text-emerald-400" : "text-amber-300")}>
+          <p className={clsx("whitespace-pre-line text-sm", imp.ok ? "text-white" : "text-red-400")}>
             {imp.saved != null && `${imp.saved} costes importados. `}
             {imp.error}
           </p>

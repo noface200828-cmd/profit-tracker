@@ -2,116 +2,122 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { DailyChart, WaterfallChart } from "@/components/charts";
-import { ProductTable } from "@/components/product-table";
 import { Card, DualProfit, Kpi, PageHeader } from "@/components/ui";
 import { countryName, eur, flag, num, pct } from "@/lib/format";
 import { readFilters, type SearchParams } from "@/lib/range";
-import { getAlerts } from "@/lib/server/alerts";
 import { getDashboard, getStores } from "@/lib/server/data";
+import { credsFor } from "@/lib/shopify/client";
 
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   const stores = await getStores();
   const f = await readFilters(searchParams, stores.map((s) => s.id));
-  const { current, previous, orders } = await getDashboard(f.from, f.to, f.selected);
-  const alerts = await getAlerts(orders);
+  const { current, previous } = await getDashboard(f.from, f.to, f.selected);
   const t = current.totals;
   const p = previous.totals;
   const view = f.view;
+  const anyConnected = stores.some((s) => credsFor(s.envKey) != null);
+
+  const header = (
+    <PageHeader title="Resumen">
+      <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
+    </PageHeader>
+  );
+
+  if (t.orders === 0) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <div className="card flex flex-col items-center px-6 py-14 text-center sm:py-20">
+          <div className="text-lg font-semibold">Todavía no hay pedidos en este periodo</div>
+          <p className="mt-2 max-w-md text-sm text-zinc-400">
+            Cuando entren pedidos verás aquí las ventas, el IVA, los costes y el beneficio. Prueba a elegir otro periodo arriba.
+          </p>
+          {!anyConnected && (
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <p className="text-sm text-zinc-300">Ninguna tienda está conectada todavía.</p>
+              <Link href="/ajustes" className="btn-primary">Conecta tu tienda en Ajustes</Link>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const profit = view === "con" ? t.profitAfterVat : t.profitBeforeVat;
+  const profitShare = t.grossSales > 0 ? profit / t.grossSales : null;
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Resumen" subtitle={`${f.from} → ${f.to} · comparado con ${previous.from} → ${previous.to}`}>
-        <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
-      </PageHeader>
-
-      {alerts.length > 0 && (
-        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {alerts.map((a, i) => {
-            const body = (
-              <div
-                className={clsx(
-                  "rounded-xl border px-3 py-2 text-sm",
-                  a.tone === "amber" && "border-amber-500/30 bg-amber-500/10 text-amber-200",
-                  a.tone === "rose" && "border-rose-500/30 bg-rose-500/10 text-rose-200",
-                  a.tone === "sky" && "border-sky-500/30 bg-sky-500/10 text-sky-200",
-                )}
-              >
-                <div className="font-medium">{a.title}</div>
-                {a.detail && <div className="text-xs opacity-80">{a.detail}</div>}
-              </div>
-            );
-            return a.href ? <Link key={i} href={a.href} className="w-64 shrink-0 snap-start sm:w-auto">{body}</Link> : <div key={i} className="w-64 shrink-0 snap-start sm:w-auto">{body}</div>;
-          })}
-        </div>
-      )}
+      {header}
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-6">
         <DualProfit label="Beneficio neto (tras gastos fijos)" after={t.profitAfterVat} before={t.profitBeforeVat} prevAfter={p.profitAfterVat} prevBefore={p.profitBeforeVat} view={view} />
         <DualProfit label="Margen neto" after={t.marginAfterVat} before={t.marginBeforeVat} view={view} format={pct} />
-        <Kpi label="Ventas (cobrado neto)" value={t.netCollected} prev={p.netCollected} />
-        <Kpi label="IVA a liquidar" value={t.vat} prev={p.vat} invert hint="acumulado del periodo" />
-        <Kpi label="Pedidos" value={t.orders} prev={p.orders} format={(n) => num(n)} hint={`${t.units} uds`} />
-        <Kpi label="Ticket medio (AOV)" value={t.aov} prev={p.aov} />
-        <Kpi label="Gastos totales" value={t.totalCosts} prev={p.totalCosts} invert hint="IVA + comisiones + COGS + fijos" />
-        <Kpi
-          label="Beneficio por pedido"
-          value={view === "con" ? t.profitPerOrderAfterVat : t.profitPerOrderBeforeVat}
-          prev={view === "con" ? p.profitPerOrderAfterVat : p.profitPerOrderBeforeVat}
-        />
-        <Kpi label="Ingresos netos (sin IVA)" value={t.netRevenue} prev={p.netRevenue} />
-        <Kpi
-          label="Punto de equilibrio diario"
-          value={t.breakevenDailySales}
-          format={(n) => (n == null ? "—" : `${eur(n)}/día`)}
-          hint={t.breakevenDailyOrders != null ? `≈ ${num(t.breakevenDailyOrders)} pedidos/día para cubrir ${eur(t.fixedCostsPerDay)}/día de fijos` : undefined}
-        />
+        <Kpi label="Ventas (cobrado)" value={t.netCollected} prev={p.netCollected} hint="lo que pagaron tus clientes, ya sin descuentos ni reembolsos" className="col-span-2" />
+        <Kpi label="IVA a liquidar" value={t.vat} prev={p.vat} invert hint="lo que tendrás que pagar a Hacienda" />
+        <Kpi label="Pedidos" value={t.orders} prev={p.orders} format={(n) => num(n)} hint={`${num(t.units)} unidades`} />
+        <Kpi label="Ticket medio" value={t.aov} prev={p.aov} />
+        <Kpi label="Ingresos netos sin IVA" value={t.netRevenue} prev={p.netRevenue} />
+        <Kpi label="Gastos totales" value={t.totalCosts} prev={p.totalCosts} invert hint="IVA + comisiones + coste producto y envío + gastos fijos" className="col-span-2" />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-5">
         <Card title="Ingresos vs costes vs beneficio por día" className="lg:col-span-3">
           <DailyChart data={current.daily} view={view} />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-400" /> Ingresos</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-700" /> Costes{view === "con" ? " (con IVA)" : ""}</span>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-white" /> Beneficio</span>
+          </div>
         </Card>
         <Card title={`De ventas a beneficio (${view === "con" ? "IVA descontado" : "sin restar IVA"})`} className="lg:col-span-2">
           <WaterfallChart steps={view === "con" ? current.waterfall.afterVat : current.waterfall.beforeVat} />
+          <p className="mt-2 border-t border-zinc-900 pt-3 text-sm text-zinc-400">
+            Beneficio neto:{" "}
+            <span className={clsx("num font-semibold", profit < 0 ? "text-red-400" : "text-white")}>{pct(profitShare)}</span> de las ventas brutas
+          </p>
         </Card>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Card title="Por país" className="lg:col-span-1">
+      <div className="grid gap-3 lg:grid-cols-5">
+        <Card title="Por país" className="lg:col-span-3">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-zinc-400">
+            <thead className="text-left text-xs text-zinc-500">
               <tr>
-                <th className="py-1 font-medium">País</th>
-                <th className="py-1 text-right font-medium">Pedidos</th>
-                <th className="py-1 text-right font-medium text-emerald-400">IVA desc.</th>
-                <th className="py-1 text-right font-medium text-sky-400">Sin IVA</th>
+                <th className="py-1.5 font-medium">País</th>
+                <th className="py-1.5 text-right font-medium">Pedidos</th>
+                <th className="py-1.5 text-right font-medium">Benef. IVA desc.</th>
+                <th className="py-1.5 text-right font-medium">Benef. sin IVA</th>
               </tr>
             </thead>
             <tbody>
               {current.byCountry.map((c) => (
-                <tr key={c.key} className="border-t border-zinc-800/70">
-                  <td className="py-1.5">{flag(c.key)} {countryName(c.key)}</td>
-                  <td className="num text-right">{c.orders}</td>
-                  <td className={clsx("num text-right", c.profitAfterVat < 0 && "text-rose-400")}>{eur(c.profitAfterVat)}</td>
-                  <td className={clsx("num text-right", c.profitBeforeVat < 0 && "text-rose-400")}>{eur(c.profitBeforeVat)}</td>
+                <tr key={c.key} className="border-t border-zinc-900">
+                  <td className="py-2">{flag(c.key)} {countryName(c.key)}</td>
+                  <td className="num text-right text-zinc-300">{c.orders}</td>
+                  <td className={clsx("num text-right", c.profitAfterVat < 0 ? "text-red-400" : view === "con" ? "text-white" : "text-zinc-400")}>{eur(c.profitAfterVat)}</td>
+                  <td className={clsx("num text-right", c.profitBeforeVat < 0 ? "text-red-400" : view === "sin" ? "text-white" : "text-zinc-400")}>{eur(c.profitBeforeVat)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {current.byStore.length > 1 && (
-            <div className="mt-4 space-y-1 border-t border-zinc-800 pt-3 text-sm">
-              {current.byStore.map((s) => (
-                <div key={s.key} className="flex justify-between">
-                  <span className="text-zinc-400">{s.label}</span>
-                  <span className="num">{eur(view === "con" ? s.profitAfterVat : s.profitBeforeVat)} <span className="text-zinc-500">· {s.orders} ped.</span></span>
-                </div>
-              ))}
-              <div className="text-xs text-zinc-500">Por tienda, antes de gastos fijos.</div>
-            </div>
-          )}
         </Card>
-        <Card title="Productos: qué funciona y qué matar" className="lg:col-span-2" action={<Link href="/productos" className="text-xs text-zinc-400 hover:text-white">Ver todo →</Link>}>
-          <ProductTable products={current.byProduct} variants={current.byVariant} view={view} compact />
+        <Card title="Por tienda" className="lg:col-span-2">
+          <div className="space-y-1 text-sm">
+            {current.byStore.map((s) => {
+              const v = view === "con" ? s.profitAfterVat : s.profitBeforeVat;
+              return (
+                <div key={s.key} className="flex items-baseline justify-between gap-3 border-b border-zinc-900 py-2 last:border-0">
+                  <span className="text-zinc-300">{s.label}</span>
+                  <span className="num text-right">
+                    <span className={clsx("font-semibold", v < 0 && "text-red-400")}>{eur(v)}</span>{" "}
+                    <span className="text-zinc-500">· {s.orders} ped.</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">Beneficio de cada tienda antes de gastos fijos ({view === "con" ? "IVA descontado" : "sin restar IVA"}).</p>
         </Card>
       </div>
 
@@ -121,7 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             ["Ventas brutas", t.grossSales],
             ["− Descuentos", -t.discounts],
             ["− Reembolsos", -t.refunds],
-            ["= Cobrado neto", t.netCollected],
+            ["= Cobrado", t.netCollected],
             ["− IVA", -t.vat],
             ["− Comisiones pasarela", -t.gatewayFees],
             ["− Comisión transacción Shopify", -t.shopifyFees],
@@ -129,18 +135,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             ["− Envío proveedor", -t.cogsShipping],
             ["− Gastos fijos prorrateados", -t.fixedCosts],
           ].map(([l, v]) => (
-            <div key={l as string} className="flex break-inside-avoid justify-between border-b border-zinc-800/60 py-1.5">
-              <span className="text-zinc-400">{l}</span>
-              <span className="num">{eur(v as number)}</span>
+            <div key={l as string} className="flex break-inside-avoid justify-between border-b border-zinc-900 py-1.5">
+              <span className={clsx(String(l).startsWith("=") ? "text-white" : "text-zinc-400")}>{l}</span>
+              <span className="num text-zinc-200">{eur(v as number)}</span>
             </div>
           ))}
-          <div className="flex break-inside-avoid justify-between py-1.5 font-semibold text-emerald-300">
+          <div className={clsx("flex break-inside-avoid justify-between py-1.5 font-semibold", view === "con" ? "text-white" : "text-zinc-400")}>
             <span>= Beneficio neto (IVA descontado)</span>
-            <span className="num">{eur(t.profitAfterVat)}</span>
+            <span className={clsx("num", t.profitAfterVat < 0 && "text-red-400")}>{eur(t.profitAfterVat)}</span>
           </div>
-          <div className="flex break-inside-avoid justify-between py-1.5 font-semibold text-sky-300">
+          <div className={clsx("flex break-inside-avoid justify-between py-1.5 font-semibold", view === "sin" ? "text-white" : "text-zinc-400")}>
             <span>= Beneficio sin restar IVA</span>
-            <span className="num">{eur(t.profitBeforeVat)}</span>
+            <span className={clsx("num", t.profitBeforeVat < 0 && "text-red-400")}>{eur(t.profitBeforeVat)}</span>
           </div>
         </div>
       </Card>

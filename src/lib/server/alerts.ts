@@ -1,16 +1,23 @@
 import { and, eq, gte, like, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { euDistanceSales, EU_DISTANCE_SALES_THRESHOLD, type OrderProfit } from "@/lib/calc";
+import { addDays, euDistanceSales, EU_DISTANCE_SALES_THRESHOLD, type OrderProfit } from "@/lib/calc";
 import { eur } from "@/lib/format";
 import { todayMadrid } from "@/lib/range";
 import { getOrderProfits } from "./data";
 import { getCalcSettings } from "./settings";
 
 export interface Alert {
+  /** rose = importante, amber = revisar, sky = informativo */
   tone: "amber" | "rose" | "sky";
   title: string;
   detail?: string;
   href?: string;
+}
+
+/** Avisos de los últimos 30 días (para la página de Ajustes). */
+export async function getRecentAlerts(): Promise<Alert[]> {
+  const today = todayMadrid();
+  return getAlerts(await getOrderProfits(addDays(today, -29), today));
 }
 
 export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
@@ -40,11 +47,11 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
 
   const incomplete = orders.filter((o) => o.incomplete).length;
   if (incomplete)
-    out.push({ tone: "amber", title: `${incomplete} pedido${incomplete > 1 ? "s" : ""} con coste incompleto en el periodo`, href: "/pedidos?filtro=incompletos" });
+    out.push({ tone: "amber", title: `${incomplete} pedido${incomplete > 1 ? "s" : ""} con coste incompleto (30 días)`, href: "/pedidos?filtro=incompletos" });
 
   const negative = orders.filter((o) => o.profitAfterVat < 0).length;
   if (negative)
-    out.push({ tone: "rose", title: `${negative} pedido${negative > 1 ? "s" : ""} con margen negativo`, href: "/pedidos?filtro=negativos" });
+    out.push({ tone: "rose", title: `${negative} pedido${negative > 1 ? "s" : ""} con margen negativo (30 días)`, href: "/pedidos?filtro=negativos" });
 
   const since = new Date(Date.now() - 7 * 86400000);
   const failed = await db
@@ -87,7 +94,7 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
 
   const demo = await db.select({ n: sql<number>`count(*)` }).from(schema.orders).where(like(schema.orders.id, "demo:%"));
   if (Number(demo[0].n) > 0)
-    out.push({ tone: "sky", title: "Estás viendo datos de ejemplo", detail: "Bórralos en Ajustes cuando conectes tus tiendas.", href: "/ajustes#demo" });
+    out.push({ tone: "sky", title: "Hay datos de prueba (inventados) cargados", detail: "Bórralos aquí abajo, en «Datos de prueba», cuando conectes tus tiendas.", href: "/ajustes#demo" });
 
   return out;
 }
