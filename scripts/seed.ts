@@ -8,7 +8,7 @@ async function main() {
     console.log(`Datos de ejemplo creados: ${r.orders} pedidos, ${r.supplierCosts} costes de Printify.`);
   } else {
     await seedBase();
-    console.log("Configuración base creada.");
+    console.log("Configuración base creada (proveedores y tiendas de STORES).");
   }
   process.exit(0);
 }

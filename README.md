@@ -1,6 +1,25 @@
-# Profit Tracker (Mondnah · SpotHog)
+# Profit Tracker para Shopify
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnoface200828-cmd%2Fprofit-tracker&env=STORES,APP_PASSWORD_HASH,SESSION_SECRET,DATABASE_URL,CRON_SECRET&envDescription=Mira%20la%20secci%C3%B3n%20%22Instalarla%20para%20ti%22%20del%20README&project-name=profit-tracker)
 
 Web app privada que calcula el **beneficio neto real** de tus tiendas Shopify: IVA por país (OSS), reembolsos, comisiones reales de Shopify Payments, coste de producto y envío del proveedor por país, y gastos fijos prorrateados por día. Siempre ves dos cifras: **beneficio con IVA descontado** y **beneficio sin restar IVA**.
+
+## Instalarla para ti (si te la ha pasado un colega)
+
+Cada persona tiene **su propia copia**: su base de datos, sus credenciales y su contraseña. Nadie ve los datos de nadie y es gratis (Supabase + Vercel en plan gratuito). Unos 15 minutos:
+
+1. **Copia el repo.** Haz un *fork* en GitHub (o "Use this template") a tu cuenta.
+2. **Base de datos.** Crea un proyecto gratis en [Supabase](https://supabase.com) (región Frankfurt). Project Settings → Database → Connection string → **Transaction pooler** → cópiala con tu contraseña. Esa es tu `DATABASE_URL`.
+3. **Contraseña de la app.** Con Node instalado: `npm install && npm run hash-password -- "tu-contraseña"` → eso es `APP_PASSWORD_HASH`. Genera también `SESSION_SECRET` y `CRON_SECRET` (`openssl rand -base64 48`, uno para cada uno).
+4. **Despliega.** En [Vercel](https://vercel.com) → Add New → Project → importa tu fork (o usa el botón *Deploy* de arriba si el repo es público). Añade las variables:
+   - `STORES` = tus tiendas, p. ej. `MITIENDA:Mi Tienda` (la clave en mayúsculas, sin espacios)
+   - `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET`
+   - `SHOPIFY_MITIENDA_SHOP`, `SHOPIFY_MITIENDA_CLIENT_ID`, `SHOPIFY_MITIENDA_CLIENT_SECRET` (ver [Conectar una tienda Shopify](#conectar-una-tienda-shopify))
+   - Opcional: `PRINTIFY_API_TOKEN`
+5. Entra en tu URL de Vercel, ve a **Ajustes** → *Probar conexión* → *Importar productos* → *Importar histórico de pedidos* → *Registrar webhooks*.
+6. Rellena **Costes** (o importa un CSV) y **Gastos** (tus suscripciones). En **Ajustes → Cálculo** elige tu régimen de IVA (con o sin OSS).
+
+Ningún dato, token ni contraseña está en el repo: todo va en variables de entorno de tu Vercel o en tu propia base de datos.
 
 ## Qué hay dentro
 
@@ -38,7 +57,7 @@ Necesitas Node 22+.
 ```bash
 npm install
 cp .env.example .env.local          # y pon APP_PASSWORD=lo-que-quieras
-npm run db:seed -- demo             # crea tiendas, gastos y datos de ejemplo (tazas DE/IT)
+npm run db:seed -- demo             # crea datos de ejemplo (tazas DE/IT) en tus tiendas de STORES
 npm run dev                         # http://localhost:3000
 ```
 
@@ -85,7 +104,7 @@ Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. 
 7. En la app: **Ajustes → Mondnah → Probar conexión → Importar productos → Importar histórico de pedidos → Registrar webhooks**.
 8. Repite con SpotHog (`SHOPIFY_SPOTHOG_*`). Una sola app del Dev Dashboard puede instalarse en las dos tiendas si están en tu misma organización; entonces el Client ID/secret es el mismo.
 
-**Tienda nueva**: Ajustes → *Añadir tienda* (nombre + clave, p. ej. `NUEVA`) y define `SHOPIFY_NUEVA_*`.
+**Tienda nueva**: añádela a `STORES` (o Ajustes → *Añadir tienda*) y define `SHOPIFY_NUEVA_*`.
 
 ### Sincronización automática
 
@@ -107,8 +126,8 @@ Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. 
 
 1. **Supabase** → New project (región *Frankfurt*). Project Settings → Database → *Connection string* → **Transaction pooler** → cópiala con tu contraseña.
 2. **Vercel** → Add New → Project → importa el repo `profit-tracker`.
-3. Variables de entorno: `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET` y las de Shopify/Printify.
-4. Deploy. Las migraciones se aplican solas al primer arranque (`AUTO_MIGRATE=false` para desactivarlo).
+3. Variables de entorno: `STORES`, `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET` y las de Shopify/Printify.
+4. Deploy. Las migraciones y las tiendas de `STORES` se crean solas al primer arranque (`AUTO_MIGRATE=false` para desactivar las migraciones).
 5. Entra, ve a **Ajustes** y conecta tiendas. Si quieres ver la demo primero: *Cargar datos de ejemplo* (y luego *Borrar*).
 
 ## Datos de ejemplo

@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Profit Tracker",
-  description: "Beneficio neto real de Mondnah y SpotHog",
+  description: "Beneficio neto real de tus tiendas Shopify",
   robots: { index: false, follow: false },
 };
 
@@ -17,7 +17,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`dark ${geistSans.variable} ${geistMono.variable} h-full`}>
       <body className="min-h-full font-sans">{children}</body>

@@ -5,13 +5,15 @@ import { logout } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+import { getStores } from "@/lib/server/data";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-zinc-900 p-4 lg:flex">
         <div className="mb-6 px-3">
           <div className="text-base font-semibold">Profit Tracker</div>
-          <div className="text-xs text-zinc-500">Mondnah · SpotHog</div>
+          <div className="text-xs text-zinc-500">{(await getStores()).map((s) => s.name).join(" · ")}</div>
         </div>
         <Suspense>
           <SideNav />

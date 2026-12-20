@@ -40,7 +40,13 @@ async function create(): Promise<DB> {
 }
 
 export function getDb(): Promise<DB> {
-  g.__db ??= create();
+  g.__db ??= create().then(async (db) => {
+    // Crea proveedores y las tiendas de STORES si faltan (idempotente).
+    const { seedBase } = await import("@/lib/server/seed");
+    g.__db = Promise.resolve(db);
+    await seedBase();
+    return db;
+  });
   return g.__db;
 }
 

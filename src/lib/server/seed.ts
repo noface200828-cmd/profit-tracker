@@ -1,22 +1,35 @@
-import { like, sql } from "drizzle-orm";
+import { like } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { OrderLine, Refund, Transaction } from "@/lib/calc";
 import { addDays } from "@/lib/calc";
 import { formatInTimeZone } from "date-fns-tz";
 
 /**
- * Configuración base: tiendas, proveedores y gastos fijos iniciales.
- * Es idempotente: se puede ejecutar varias veces.
+ * Tiendas definidas por la variable STORES, formato "CLAVE:Nombre,CLAVE2:Nombre 2"
+ * (p. ej. STORES="MONDNAH:Mondnah,SPOTHOG:SpotHog"). La CLAVE es el prefijo de las
+ * variables SHOPIFY_<CLAVE>_*. También se pueden añadir desde Ajustes.
+ */
+export function storesFromEnv(): { id: string; name: string; envKey: string }[] {
+  return (process.env.STORES ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const [key, ...rest] = p.split(":");
+      const envKey = key.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "");
+      return { id: envKey.toLowerCase(), envKey, name: rest.join(":").trim() || key.trim() };
+    })
+    .filter((s) => s.envKey);
+}
+
+/**
+ * Configuración base: proveedores y tiendas de STORES. Idempotente; se ejecuta
+ * automáticamente al conectar a la BD, así que en Vercel no hay que hacer nada.
  */
 export async function seedBase() {
   const db = await getDb();
-  await db
-    .insert(schema.stores)
-    .values([
-      { id: "mondnah", name: "Mondnah", envKey: "MONDNAH" },
-      { id: "spothog", name: "SpotHog", envKey: "SPOTHOG" },
-    ])
-    .onConflictDoNothing();
+  const stores = storesFromEnv();
+  if (stores.length) await db.insert(schema.stores).values(stores).onConflictDoNothing();
   await db
     .insert(schema.suppliers)
     .values([
@@ -25,17 +38,6 @@ export async function seedBase() {
       { id: "aliexpress", name: "AliExpress", kind: "manual" },
     ])
     .onConflictDoNothing();
-
-  const existing = await db.select({ n: sql<number>`count(*)` }).from(schema.expenses);
-  if (Number(existing[0].n) === 0) {
-    const start = "2026-01-01";
-    await db.insert(schema.expenses).values([
-      { name: "Claude", category: "herramienta", amount: 90, period: "monthly", startDate: start },
-      { name: "Higgsfield", category: "herramienta", amount: 0, period: "monthly", startDate: start, missingAmount: true },
-      { name: "Plan Shopify — Mondnah", category: "shopify", amount: 22, period: "monthly", startDate: start, storeId: "mondnah" },
-      { name: "Plan Shopify — SpotHog", category: "shopify", amount: 22, period: "monthly", startDate: start, storeId: "spothog" },
-    ]);
-  }
 }
 
 // ---------- Datos de ejemplo ----------
@@ -118,6 +120,16 @@ export async function seedDemo(days = 120) {
   await seedBase();
   await clearDemo();
   const db = await getDb();
+  // La demo usa tus dos primeras tiendas; si no hay, crea dos de ejemplo.
+  let stores = await db.select().from(schema.stores).orderBy(schema.stores.createdAt);
+  if (stores.length === 0) {
+    await db.insert(schema.stores).values([
+      { id: "demo-de", name: "Tienda Demo DE", envKey: "DEMO_DE", isDemo: true },
+      { id: "demo-it", name: "Tienda Demo IT", envKey: "DEMO_IT", isDemo: true },
+    ]);
+    stores = await db.select().from(schema.stores).orderBy(schema.stores.createdAt);
+  }
+  const map: Record<string, string> = { mondnah: stores[0].id, spothog: (stores[1] ?? stores[0]).id };
   const rand = rng(42);
   const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const today = formatInTimeZone(new Date(), "Europe/Madrid", "yyyy-MM-dd");
@@ -127,12 +139,12 @@ export async function seedDemo(days = 120) {
   // Productos, variantes y costes
   for (const p of DEMO_PRODUCTS) {
     await db.insert(schema.products).values({
-      id: p.id, storeId: p.store, title: p.title, status: "ACTIVE",
+      id: p.id, storeId: map[p.store], title: p.title, status: "ACTIVE",
       createdAt: new Date(firstDay + "T09:00:00Z"), updatedAt: new Date(),
     });
     for (const v of p.variants) {
       await db.insert(schema.variants).values({
-        id: v.id, productId: p.id, storeId: p.store, title: v.title, price: v.price, supplierId: v.supplier,
+        id: v.id, productId: p.id, storeId: map[p.store], title: v.title, price: v.price, supplierId: v.supplier,
         sku: v.id.split(":").slice(2).join("-").toUpperCase(),
       });
       if (v.cost != null) {
@@ -227,7 +239,7 @@ export async function seedDemo(days = 120) {
         const num = n[store]++;
         const id = `demo:order:${store}:${num}`;
         rows.push({
-          id, storeId: store, legacyId: String(num), name: `#${num}`, processedAt, updatedAt: processedAt,
+          id, storeId: map[store], legacyId: String(num), name: `#${num}`, processedAt, updatedAt: processedAt,
           currency: "EUR", fxRateToEur: 1, countryCode: country, taxesIncluded: true,
           shippingCharged: shipping, shippingDiscount: 0, totalTax: null,
           financialStatus: cancelled ? "REFUNDED" : refunds.length ? "PARTIALLY_REFUNDED" : "PAID",
