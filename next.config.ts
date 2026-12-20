@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // así que no activamos cacheComponents/PPR.
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Las migraciones SQL se leen en tiempo de ejecución: hay que incluirlas en el bundle.
+  outputFileTracingIncludes: { "/**": ["./drizzle/**"] },
   turbopack: {
     rules: {
       "*.css": {

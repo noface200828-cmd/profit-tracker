@@ -1,0 +1,130 @@
+import { and, gte, lte, inArray, desc } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import {
+  addDays,
+  buildCostIndex,
+  computeOrderProfit,
+  previousRange,
+  summarize,
+  type ExpenseInput,
+  type OrderInput,
+  type OrderProfit,
+  type Summary,
+  type VariantCost,
+} from "@/lib/calc";
+import { getCalcSettings } from "./settings";
+
+export async function getStores() {
+  const db = await getDb();
+  return db.select().from(schema.stores).orderBy(schema.stores.name);
+}
+
+export async function getCostIndex() {
+  const db = await getDb();
+  const rows = await db.select().from(schema.variantCosts);
+  const costs: VariantCost[] = rows.map((r) => ({
+    variantKey: r.variantId,
+    effectiveFrom: String(r.effectiveFrom),
+    productCost: r.productCost,
+    handlingCost: r.handlingCost,
+    shipping: r.shipping,
+  }));
+  return buildCostIndex(costs);
+}
+
+export async function getExpenseInputs(): Promise<ExpenseInput[]> {
+  const db = await getDb();
+  const rows = await db.select().from(schema.expenses);
+  return rows.map((e) => ({
+    id: String(e.id),
+    name: e.name,
+    amount: e.amount * (e.fxRateToEur || 1),
+    period: e.period,
+    startDate: String(e.startDate),
+    endDate: e.endDate ? String(e.endDate) : null,
+    storeId: e.storeId,
+    missingAmount: e.missingAmount,
+  }));
+}
+
+type OrderRow = typeof schema.orders.$inferSelect;
+
+export function rowToOrderInput(o: OrderRow, supplierTotal?: number | null): OrderInput {
+  return {
+    id: o.id,
+    storeId: o.storeId,
+    name: o.name,
+    processedAt: o.processedAt.toISOString(),
+    currency: o.currency,
+    fxRateToEur: o.fxRateToEur,
+    countryCode: o.countryCode,
+    taxesIncluded: o.taxesIncluded,
+    lines: o.lines,
+    shippingCharged: o.shippingCharged,
+    shippingDiscount: o.shippingDiscount,
+    totalTax: o.totalTax,
+    refunds: o.refunds,
+    transactions: o.transactions,
+    cancelled: o.cancelled,
+    test: o.test,
+    supplierCost: supplierTotal != null ? { total: supplierTotal, source: "supplier" } : null,
+  };
+}
+
+/** Carga y calcula todos los pedidos de un rango de días (con margen por zona horaria). */
+export async function getOrderProfits(from: string, to: string, storeIds?: string[]): Promise<OrderProfit[]> {
+  const db = await getDb();
+  const settings = await getCalcSettings();
+  const conds = [
+    gte(schema.orders.processedAt, new Date(addDays(from, -1) + "T00:00:00Z")),
+    lte(schema.orders.processedAt, new Date(addDays(to, 1) + "T23:59:59Z")),
+  ];
+  if (storeIds?.length) conds.push(inArray(schema.orders.storeId, storeIds));
+  const rows = await db.select().from(schema.orders).where(and(...conds)).orderBy(desc(schema.orders.processedAt));
+  const live = rows.filter((r) => !r.test);
+  const supplierCosts = await getSupplierTotals(live.map((r) => r.id));
+  const idx = await getCostIndex();
+  return live
+    .map((r) => computeOrderProfit(rowToOrderInput(r, supplierCosts.get(r.id)), idx, settings))
+    .filter((p) => p.day >= from && p.day <= to);
+}
+
+export async function getSupplierTotals(orderIds: string[]): Promise<Map<string, number>> {
+  const m = new Map<string, number>();
+  if (orderIds.length === 0) return m;
+  const db = await getDb();
+  // Trocear para no pasar miles de parámetros de golpe.
+  for (let i = 0; i < orderIds.length; i += 1000) {
+    const chunk = orderIds.slice(i, i + 1000);
+    const rows = await db
+      .select()
+      .from(schema.supplierOrderCosts)
+      .where(inArray(schema.supplierOrderCosts.orderId, chunk));
+    for (const r of rows) m.set(r.orderId, (m.get(r.orderId) ?? 0) + r.totalEur);
+  }
+  return m;
+}
+
+export interface DashboardData {
+  current: Summary;
+  previous: Summary;
+  orders: OrderProfit[];
+}
+
+export async function getDashboard(from: string, to: string, selected: string[]): Promise<DashboardData> {
+  const stores = await getStores();
+  const allStores = stores.filter((s) => s.active).map((s) => s.id);
+  const storeNames = Object.fromEntries(stores.map((s) => [s.id, s.name]));
+  const prev = previousRange(from, to);
+  const [orders, prevOrders, expenses] = await Promise.all([
+    getOrderProfits(from, to, selected),
+    getOrderProfits(prev.from, prev.to, selected),
+    getExpenseInputs(),
+  ]);
+  const base = { expenses, selectedStores: selected, allStores, storeNames };
+  return {
+    current: summarize({ ...base, orders, from, to }),
+    previous: summarize({ ...base, orders: prevOrders, from: prev.from, to: prev.to }),
+    orders,
+  };
+}
