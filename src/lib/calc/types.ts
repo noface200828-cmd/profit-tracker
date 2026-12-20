@@ -134,6 +134,11 @@ export interface CalcSettings {
   /** Pasarelas que no pagan la comisión de transacción de Shopify. */
   shopifyNativeGateways: string[];
   timezone: string;
+  /**
+   * "Contar desde" (yyyy-mm-dd). Si está puesto, los pedidos anteriores no cuentan
+   * y los gastos fijos empiezan, como pronto, ese día. Los datos no se borran.
+   */
+  countFrom?: string | null;
 }
 
 export interface LineProfit {

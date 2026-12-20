@@ -34,13 +34,17 @@ export async function getCostIndex() {
 
 export async function getExpenseInputs(): Promise<ExpenseInput[]> {
   const db = await getDb();
+  const { countFrom } = await getCalcSettings();
   const rows = await db.select().from(schema.expenses);
-  return rows.map((e) => ({
+  const clamp = (d: string) => (countFrom && d < countFrom ? countFrom : d);
+  return rows
+    .filter((e) => !countFrom || !e.endDate || String(e.endDate) >= countFrom)
+    .map((e) => ({
     id: String(e.id),
     name: e.name,
     amount: e.amount * (e.fxRateToEur || 1),
     period: e.period,
-    startDate: String(e.startDate),
+    startDate: clamp(String(e.startDate)),
     endDate: e.endDate ? String(e.endDate) : null,
     storeId: e.storeId,
     missingAmount: e.missingAmount,
@@ -72,9 +76,11 @@ export function rowToOrderInput(o: OrderRow, supplierTotal?: number | null): Ord
 }
 
 /** Carga y calcula todos los pedidos de un rango de días (con margen por zona horaria). */
-export async function getOrderProfits(from: string, to: string, storeIds?: string[]): Promise<OrderProfit[]> {
+export async function getOrderProfits(fromReq: string, to: string, storeIds?: string[]): Promise<OrderProfit[]> {
   const db = await getDb();
   const settings = await getCalcSettings();
+  // "Contar desde": lo anterior se ignora (sigue guardado).
+  const from = settings.countFrom && settings.countFrom > fromReq ? settings.countFrom : fromReq;
   const conds = [
     gte(schema.orders.processedAt, new Date(addDays(from, -1) + "T00:00:00Z")),
     lte(schema.orders.processedAt, new Date(addDays(to, 1) + "T23:59:59Z")),

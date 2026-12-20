@@ -92,6 +92,11 @@ export function SettingsForm({ s }: { s: CalcSettings }) {
         </div>
       </div>
       <div className="max-w-xs">
+        <label className="label">Contar desde</label>
+        <input name="countFrom" type="date" className="input" defaultValue={s.countFrom ?? ""} />
+        <p className="mt-1 text-xs text-zinc-500">Los pedidos y gastos anteriores a esta fecha no cuentan (no se borran). Déjalo vacío para contar todo.</p>
+      </div>
+      <div className="max-w-xs">
         <label className="label">Comisión de transacción Shopify (%)</label>
         <input name="shopifyTransactionFeePct" className="input" defaultValue={p100(s.shopifyTransactionFeePct)} />
         <p className="mt-1 text-xs text-zinc-500">Plan Basic: 2 % solo con pasarelas externas. Con Shopify Payments no se cobra.</p>

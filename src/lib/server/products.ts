@@ -152,7 +152,7 @@ export async function listProducts(opts: { from: string; to: string; storeIds?: 
   const rows = opts.storeIds?.length
     ? await db.select().from(schema.products).where(inArray(schema.products.storeId, opts.storeIds))
     : await db.select().from(schema.products);
-  const visible = rows.filter((p) => p.status !== "DELETED" || p.trackStatus != null);
+  const visible = rows.filter(isListed);
   const filtered = opts.status ? visible.filter((p) => effectiveStatus(p) === opts.status) : visible;
   const [orders, counts] = await Promise.all([
     getOrderProfits(opts.from, opts.to, opts.storeIds),
@@ -164,6 +164,27 @@ export async function listProducts(opts: { from: string; to: string; storeIds?: 
     .sort((a, b) => (b.stats?.netCollected ?? 0) - (a.stats?.netCollected ?? 0) || a.title.localeCompare(b.title, "es"));
 }
 
+/** Se muestra en Productos: ni oculto por el dueño ni borrado en Shopify sin marca propia. */
+function isListed(p: { status: string; trackStatus: string | null }) {
+  if (p.trackStatus === "hidden") return false;
+  return p.status !== "DELETED" || p.trackStatus != null;
+}
+
+/**
+ * Oculta (o vuelve a mostrar) productos en la sección Productos. No borra nada:
+ * sus pedidos siguen en la base de datos y en el beneficio.
+ */
+export async function setProductsHidden(ids: string[], hidden = true): Promise<number> {
+  if (!ids.length) return 0;
+  const db = await getDb();
+  const res = await db
+    .update(schema.products)
+    .set({ trackStatus: hidden ? "hidden" : null })
+    .where(inArray(schema.products.id, ids))
+    .returning({ id: schema.products.id });
+  return res.length;
+}
+
 /** Cuántos productos hay en cada pestaña (sin calcular pedidos). */
 export async function countProductsByStatus(storeIds?: string[]): Promise<Record<TrackStatus, number>> {
   const db = await getDb();
@@ -173,7 +194,7 @@ export async function countProductsByStatus(storeIds?: string[]): Promise<Record
   const out: Record<TrackStatus, number> = { active: 0, killed: 0 };
   for (const r of rows) {
     if (storeIds?.length && !storeIds.includes(r.storeId)) continue;
-    if (r.status === "DELETED" && r.trackStatus == null) continue;
+    if (!isListed(r)) continue;
     out[effectiveStatus(r)]++;
   }
   return out;

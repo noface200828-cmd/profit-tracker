@@ -49,11 +49,11 @@ export const products = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
     /**
-     * Estado de testeo que marca el dueño (o Claude): "active" (corriendo) | "killed" (muerto).
+     * Estado de testeo que marca el dueño (o Claude): "active" (corriendo) | "killed" (muerto) | "hidden" (oculto en Productos).
      * null = se deduce del estado de Shopify (ACTIVE -> active; el resto -> killed).
      * Shopify nunca lo sobrescribe.
      */
-    trackStatus: text("track_status").$type<"active" | "killed">(),
+    trackStatus: text("track_status").$type<"active" | "killed" | "hidden">(),
     testedFrom: date("tested_from"),
     killedAt: date("killed_at"),
   },

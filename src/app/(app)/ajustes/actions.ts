@@ -37,6 +37,7 @@ export async function saveSettings(_p: Result, form: FormData): Promise<Result> 
     vatMode: form.get("vatMode") === "shopify" ? "shopify" : "computed",
     gatewayFeeRules: rules,
     shopifyTransactionFeePct: pctIn(form.get("shopifyTransactionFeePct")),
+    countFrom: /^\d{4}-\d{2}-\d{2}$/.test(String(form.get("countFrom") ?? "")) ? String(form.get("countFrom")) : null,
   });
   revalidatePath("/", "layout");
   return { ok: true, message: "Ajustes guardados" };
