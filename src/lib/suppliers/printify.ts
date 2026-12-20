@@ -21,7 +21,7 @@ interface PfyOrder {
   total_shipping: number;
   total_tax: number;
   metadata?: { shop_order_id?: number | string; shop_order_label?: string };
-  line_items: { cost: number; shipping_cost: number; quantity: number }[];
+  line_items: { cost: number; shipping_cost: number; quantity: number; metadata?: { sku?: string } }[];
 }
 
 async function pfy<T>(path: string): Promise<T> {
@@ -61,6 +61,7 @@ export const printify: SupplierAdapter = {
             taxCost: (o.total_tax ?? 0) / 100,
             currency,
             status: o.status,
+            skus: o.line_items.map((l) => l.metadata?.sku).filter((s): s is string => !!s),
           });
         }
         if (older || page >= res.last_page) break;

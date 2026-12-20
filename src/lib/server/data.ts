@@ -53,7 +53,7 @@ export async function getExpenseInputs(): Promise<ExpenseInput[]> {
 
 type OrderRow = typeof schema.orders.$inferSelect;
 
-export function rowToOrderInput(o: OrderRow, supplierTotal?: number | null): OrderInput {
+export function rowToOrderInput(o: OrderRow, supplier?: SupplierTotal | null): OrderInput {
   return {
     id: o.id,
     storeId: o.storeId,
@@ -71,7 +71,7 @@ export function rowToOrderInput(o: OrderRow, supplierTotal?: number | null): Ord
     transactions: o.transactions,
     cancelled: o.cancelled,
     test: o.test,
-    supplierCost: supplierTotal != null ? { total: supplierTotal, source: "supplier" } : null,
+    supplierCost: supplier ? { total: supplier.total, source: "supplier", skus: supplier.skus } : null,
   };
 }
 
@@ -95,8 +95,10 @@ export async function getOrderProfits(fromReq: string, to: string, storeIds?: st
     .filter((p) => p.day >= from && p.day <= to);
 }
 
-export async function getSupplierTotals(orderIds: string[]): Promise<Map<string, number>> {
-  const m = new Map<string, number>();
+export type SupplierTotal = { total: number; skus: string[] | null };
+
+export async function getSupplierTotals(orderIds: string[]): Promise<Map<string, SupplierTotal>> {
+  const m = new Map<string, SupplierTotal>();
   if (orderIds.length === 0) return m;
   const db = await getDb();
   // Trocear para no pasar miles de parámetros de golpe.
@@ -106,7 +108,11 @@ export async function getSupplierTotals(orderIds: string[]): Promise<Map<string,
       .select()
       .from(schema.supplierOrderCosts)
       .where(inArray(schema.supplierOrderCosts.orderId, chunk));
-    for (const r of rows) m.set(r.orderId, (m.get(r.orderId) ?? 0) + r.totalEur);
+    for (const r of rows) {
+      const prev = m.get(r.orderId) ?? { total: 0, skus: null };
+      const skus = r.skus?.length ? [...(prev.skus ?? []), ...r.skus] : prev.skus;
+      m.set(r.orderId, { total: prev.total + r.totalEur, skus });
+    }
   }
   return m;
 }

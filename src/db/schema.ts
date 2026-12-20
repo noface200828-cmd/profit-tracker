@@ -137,6 +137,8 @@ export const supplierOrderCosts = pgTable(
     shippingCost: doublePrecision("shipping_cost").notNull(),
     taxCost: doublePrecision("tax_cost").notNull().default(0),
     totalEur: doublePrecision("total_eur").notNull(),
+    /** SKUs que sirvió el proveedor en este pedido (para saber qué líneas cubre su coste). */
+    skus: jsonb("skus").$type<string[]>(),
     currency: text("currency").notNull().default("EUR"),
     status: text("status"),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),

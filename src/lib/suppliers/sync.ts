@@ -30,6 +30,7 @@ export async function syncSupplierCosts(sinceDays = 60) {
           orderId, supplierId: c.supplierId, externalId: c.externalId, productCost: c.productCost * fx,
           shippingCost: c.shippingCost * fx, taxCost: c.taxCost * fx,
           totalEur: (c.productCost + c.shippingCost + c.taxCost) * fx, currency: c.currency, status: c.status,
+          skus: c.skus?.length ? c.skus : null,
           fetchedAt: new Date(),
         };
         await db

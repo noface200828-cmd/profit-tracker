@@ -35,6 +35,8 @@ export interface OrderLine {
   unitPrice: number;
   /** Descuento total asignado a esta línea. */
   discount: number;
+  /** SKU de la línea (para casar con el proveedor). */
+  sku?: string | null;
 }
 
 export interface RefundLine {
@@ -101,7 +103,11 @@ export interface OrderInput {
    * Coste real que informa el proveedor (Printify...) para este pedido, ya en EUR.
    * Si existe, MANDA sobre el coste manual.
    */
-  supplierCost?: { total: number; source: string } | null;
+  /**
+   * Coste real del proveedor para el pedido. Si trae `skus`, solo cubre las líneas con
+   * esos SKU; el resto usa el coste manual (o queda sin coste). Sin `skus`, cubre todo.
+   */
+  supplierCost?: { total: number; source: string; skus?: string[] | null } | null;
 }
 
 export interface FeeRule {

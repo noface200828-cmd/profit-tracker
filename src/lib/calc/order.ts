@@ -136,7 +136,15 @@ export function computeOrderProfit(order: OrderInput, idx: CostIndex, s: CalcSet
   let bestFirstLine = -1;
   const remainingRestock = new Map(restocked);
 
+  // ¿Qué líneas cubre el coste real del proveedor? Con SKUs, solo las suyas; sin SKUs
+  // (o si ninguno casa), todo el pedido, como antes.
+  const supplier = order.supplierCost;
+  const supplierSkus = new Set(supplier?.skus ?? []);
+  const skuMatch = supplierSkus.size > 0 && order.lines.some((l) => l.sku && supplierSkus.has(l.sku));
+  const covered = (i: number) => !!supplier && (!skuMatch || (!!order.lines[i].sku && supplierSkus.has(order.lines[i].sku!)));
+
   order.lines.forEach((l, i) => {
+    if (covered(i)) return;
     let units = l.quantity;
     if (l.variantKey && remainingRestock.has(l.variantKey)) {
       const r = Math.min(units, remainingRestock.get(l.variantKey)!);
@@ -169,26 +177,22 @@ export function computeOrderProfit(order: OrderInput, idx: CostIndex, s: CalcSet
     lineCogs[bestFirstLine] += bestFirstPremium;
   }
 
-  let cogs = cogsProduct + cogsShipping;
-  let cogsSource: CogsSource =
-    missing.length === 0 ? "manual" : unitsShipped > 0 ? "partial" : "missing";
-
-  const supplier = order.supplierCost;
-  const supplierInOrderCcy = supplier ? supplier.total / fx : 0; // se convierte abajo junto al resto
   if (supplier) {
-    // El coste real del proveedor manda. Se reparte entre líneas en proporción al coste manual
-    // (o al valor de la línea si no hay coste manual).
-    const base = cogs > 0 ? lineCogs : lineValues.map((v) => Math.max(v, 0));
+    // El coste real del proveedor se reparte entre SUS líneas en proporción a su valor.
+    const supplierInOrderCcy = supplier.total / fx; // se convierte a EUR al final con el resto
+    const idxs = order.lines.map((_, i) => i).filter(covered);
+    const base = idxs.map((i) => Math.max(lineValues[i], 0));
     const baseSum = base.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < lineCogs.length; i++)
-      lineCogs[i] = baseSum > 0 ? (supplierInOrderCcy * base[i]) / baseSum : supplierInOrderCcy / lineCogs.length;
-    const ratio = cogs > 0 ? cogsProduct / cogs : 1;
-    cogsProduct = supplierInOrderCcy * ratio;
-    cogsShipping = supplierInOrderCcy - cogsProduct;
-    cogs = supplierInOrderCcy;
-    cogsSource = "supplier";
-    missing.length = 0;
+    idxs.forEach((i, k) => {
+      lineCogs[i] += baseSum > 0 ? (supplierInOrderCcy * base[k]) / baseSum : supplierInOrderCcy / idxs.length;
+    });
+    cogsProduct += supplierInOrderCcy;
   }
+
+  const cogs = cogsProduct + cogsShipping;
+  const cogsSource: CogsSource = supplier
+    ? missing.length === 0 ? "supplier" : "partial"
+    : missing.length === 0 ? "manual" : unitsShipped > 0 ? "partial" : "missing";
 
   const fees = gatewayFees + shopifyFees;
   const profitBeforeVat = netCollected - fees - cogs;
@@ -229,7 +233,7 @@ export function computeOrderProfit(order: OrderInput, idx: CostIndex, s: CalcSet
       cogs: lcogs * fx,
       profitBeforeVat: before * fx,
       profitAfterVat: (before - lv) * fx,
-      missingCost: !supplier && missing.includes(l.variantKey ?? l.title),
+      missingCost: missing.includes(l.variantKey ?? l.title),
     };
   });
 

@@ -200,6 +200,33 @@ describe("computeOrderProfit", () => {
     expect(r.lines[0].cogs).toBeCloseTo(12.34, 6);
   });
 
+  it("con SKUs, Printify solo cubre sus líneas: el resto usa coste manual o queda sin coste", () => {
+    const lines = [
+      { variantKey: "mug-white-11oz", productKey: "mug", title: "Taza", sku: "PFY-1", quantity: 1, unitPrice: 24.99, discount: 0 },
+      { variantKey: "steher", productKey: "steher", title: "Der Steher", sku: "STEH-1", quantity: 1, unitPrice: 15, discount: 0 },
+    ];
+    const r = computeOrderProfit(order({ lines, supplierCost: { total: 10, source: "printify", skus: ["PFY-1"] } }), idx, S);
+    expect(r.cogs).toBeCloseTo(10, 6); // Der Steher no tiene coste manual
+    expect(r.cogsSource).toBe("partial");
+    expect(r.lines[0].cogs).toBeCloseTo(10, 6);
+    expect(r.lines[1].missingCost).toBe(true);
+    expect(r.lines[0].missingCost).toBe(false);
+
+    const withCost = buildCostIndex([
+      mugCost,
+      { variantKey: "steher", effectiveFrom: "2026-01-01", productCost: 3, handlingCost: 0, shipping: { REST: { first: 1, additional: 1 } } },
+    ]);
+    const r2 = computeOrderProfit(order({ lines, supplierCost: { total: 10, source: "printify", skus: ["PFY-1"] } }), withCost, S);
+    expect(r2.cogs).toBeCloseTo(14, 6); // 10 Printify + 3 producto + 1 envío
+    expect(r2.cogsSource).toBe("supplier");
+  });
+
+  it("si los SKUs del proveedor no casan con ninguna línea, su coste cubre todo el pedido", () => {
+    const r = computeOrderProfit(order({ supplierCost: { total: 9, source: "printify", skus: ["OTRO"] } }), idx, S);
+    expect(r.cogs).toBeCloseTo(9, 6);
+    expect(r.cogsSource).toBe("supplier");
+  });
+
   it("sin comisión real usa la regla % + fijo y lo marca", () => {
     const r = computeOrderProfit(
       order({ transactions: [{ kind: "SALE", status: "SUCCESS", gateway: "shopify_payments", amount: 29.98, fee: null }] }),

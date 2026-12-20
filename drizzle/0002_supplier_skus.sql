@@ -1,0 +1,1 @@
+ALTER TABLE "supplier_order_costs" ADD COLUMN "skus" jsonb;

@@ -56,6 +56,7 @@ export interface GqlOrder {
       id: string;
       title: string;
       variantTitle: string | null;
+      sku?: string | null;
       quantity: number;
       originalUnitPriceSet: Money;
       totalDiscountSet: Money;
@@ -116,6 +117,7 @@ export function mapOrder(o: GqlOrder, storeId: string, rateFor: RateFor = () => 
       ...keys,
       title: l.title,
       variantTitle: l.variantTitle,
+      sku: l.sku ?? null,
       quantity: l.quantity,
       unitPrice: amt(l.originalUnitPriceSet),
       discount,

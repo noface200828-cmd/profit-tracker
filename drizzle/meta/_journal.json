@@ -15,6 +15,13 @@
       "when": 1797762066685,
       "tag": "0001_product_track_status",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797781439267,
+      "tag": "0002_supplier_skus",
+      "breakpoints": true
     }
   ]
 }

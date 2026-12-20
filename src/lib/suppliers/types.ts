@@ -13,6 +13,8 @@ export interface SupplierOrderCost {
   taxCost: number;
   currency: string;
   status: string;
+  /** SKUs de las líneas que sirve el proveedor. Sirve para saber qué líneas de Shopify cubre. */
+  skus?: string[];
 }
 
 export interface SupplierAdapter {

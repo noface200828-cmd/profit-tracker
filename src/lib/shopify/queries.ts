@@ -22,6 +22,7 @@ export const ORDER_FIELDS = `
       id
       title
       variantTitle
+      sku
       quantity
       originalUnitPriceSet { ${MONEY} }
       totalDiscountSet { ${MONEY} }
