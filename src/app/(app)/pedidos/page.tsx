@@ -5,7 +5,7 @@ import { DayOrders, type DayOrder } from "@/components/day-orders";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import type { OrderProfit } from "@/lib/calc";
 import { dayLabel, eur, flag, pct } from "@/lib/format";
-import { minuteMadrid, readFilters, sp, todayMadrid, type SearchParams } from "@/lib/range";
+import { filterParams, minuteMadrid, readFilters, sp, todayMadrid, type SearchParams } from "@/lib/range";
 import { starSize } from "@/lib/sky";
 import { getOrderProfits, getOrderTimes, getStores } from "@/lib/server/data";
 
@@ -16,18 +16,6 @@ const FILTERS = [
   { id: "reembolsos", label: "Con reembolso", test: (o: OrderProfit) => o.refunds > 0 },
 ];
 
-/** Etiquetas del pedido (null si no lleva ninguna). */
-function orderBadges(o: OrderProfit) {
-  if (!o.incomplete && o.refunds <= 0 && o.cogsSource !== "supplier") return null;
-  return (
-    <>
-      {o.incomplete && <Badge tone="amber">sin coste</Badge>}
-      {o.refunds > 0 && <Badge tone="sky">reembolso</Badge>}
-      {o.cogsSource === "supplier" && <Badge tone="emerald">coste real</Badge>}
-    </>
-  );
-}
-
 export default async function OrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const stores = await getStores();
   const names = Object.fromEntries(stores.map((s) => [s.id, s.name]));
@@ -37,9 +25,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const all = await getOrderProfits(f.from, f.to, f.selected);
   const rows = all
     .filter((FILTERS.find((x) => x.id === filtro) ?? FILTERS[0]).test)
-    .sort((a, b) => (a.day === b.day ? b.name.localeCompare(a.name) : b.day.localeCompare(a.day)));
+    .sort((a, b) => (a.day === b.day ? b.name.localeCompare(a.name, "es", { numeric: true }) : b.day.localeCompare(a.day)));
   const keep = new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (typeof v === "string" && k !== "filtro" ? [[k, v]] : [])));
   const shown = rows.slice(0, 300);
+
+  const detailHref = (o: OrderProfit) => `/pedidos/detalle?${filterParams(q, { id: o.orderId, ...(filtro !== "todos" && { filtro }) })}`;
 
   // Móvil: una tabla por día, con el total del día (de todos sus pedidos filtrados, aunque la lista se corte).
   const times = await getOrderTimes(shown.map((o) => o.orderId));
@@ -52,7 +42,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
     const list = days.get(o.day) ?? [];
     days.set(o.day, list);
     list.push({
-      id: o.orderId,
+      href: detailHref(o),
       name: o.name,
       minute: minuteMadrid(times.get(o.orderId)),
       place: `${flag(o.country)} ${names[o.storeId] ?? o.storeId}`,
@@ -65,7 +55,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
     });
   }
 
-  for (const list of days.values()) list.sort((a, b) => b.minute - a.minute || b.name.localeCompare(a.name));
+  for (const list of days.values()) list.sort((a, b) => b.minute - a.minute || b.name.localeCompare(a.name, "es", { numeric: true }));
 
   return (
     <div className="space-y-4">
@@ -100,9 +90,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 <th className="px-2 text-right font-medium">Cobrado</th>
                 <th className="px-2 text-right font-medium">IVA</th>
                 <th className="px-2 text-right font-medium">Comis.</th>
-                <th className="px-2 text-right font-medium">COGS</th>
-                <th className="px-2 text-right font-medium text-white">Benef. IVA desc.</th>
-                <th className="px-2 text-right font-medium text-zinc-400">Benef. sin IVA</th>
+                <th className="px-2 text-right font-medium">Coste</th>
+                <th className="px-2 text-right font-medium">Benef. IVA desc.</th>
+                <th className="px-2 text-right font-medium">Sin restar IVA</th>
                 <th className="px-2 text-right font-medium">Margen</th>
               </tr>
             </thead>
@@ -110,11 +100,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               {shown.map((o) => (
                 <tr key={o.orderId} className="border-b border-zinc-900 hover:bg-zinc-800/40">
                   <td className="px-2 py-2">
-                    <Link href={`/pedidos/detalle?id=${encodeURIComponent(o.orderId)}`} className="font-medium text-zinc-100 underline-offset-2 hover:underline">
+                    <Link href={detailHref(o)} className="font-medium text-zinc-100 underline-offset-2 hover:underline">
                       {flag(o.country)} {o.name}
                     </Link>
-                    <div className="flex gap-1">
-                      {orderBadges(o)}
+                    <div className="flex gap-1 empty:hidden">
+                      {o.incomplete && <Badge tone="amber">sin coste</Badge>}
+                      {o.refunds > 0 && <Badge tone="sky">reembolso</Badge>}
                     </div>
                   </td>
                   <td className="num px-2 text-zinc-400">{o.day.slice(8, 10)}/{o.day.slice(5, 7)}</td>
@@ -124,7 +115,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                   <td className="num px-2 text-right text-zinc-400">{eur(o.gatewayFees + o.shopifyFees)}</td>
                   <td className="num px-2 text-right text-zinc-400">{eur(o.cogs)}</td>
                   <td className={clsx("num px-2 text-right font-medium", o.profitAfterVat < 0 ? "text-red-400" : "text-white")}>{eur(o.profitAfterVat)}</td>
-                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-red-400" : "text-zinc-300")}>{eur(o.profitBeforeVat)}</td>
+                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-red-400" : "text-zinc-400")}>{eur(o.profitBeforeVat)}</td>
                   <td className="num px-2 text-right">{pct(f.view === "con" ? o.marginAfterVat : o.marginBeforeVat)}</td>
                 </tr>
               ))}

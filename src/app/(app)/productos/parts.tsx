@@ -2,27 +2,17 @@ import clsx from "clsx";
 import { ImageOff } from "lucide-react";
 import { eur } from "@/lib/format";
 
-/** Parámetros de filtro que se conservan al navegar entre listado y ficha. */
-export function keepParams(q: Record<string, string | string[] | undefined>, extra: Record<string, string> = {}) {
-  const out = new URLSearchParams();
-  for (const k of ["tienda", "rango", "desde", "hasta", "iva"]) {
-    const v = q[k];
-    const s = Array.isArray(v) ? v[0] : v;
-    if (s) out.set(k, s);
-  }
-  for (const [k, v] of Object.entries(extra)) out.set(k, v);
-  return out.toString();
-}
+export { filterParams as keepParams } from "@/lib/range";
 
-export function ProductImage({ src, alt, className }: { src: string | null; alt: string; className?: string }) {
+export function ProductImage({ src, alt, className, small }: { src: string | null; alt: string; className?: string; small?: boolean }) {
   return (
-    <div className={clsx("relative aspect-square w-full overflow-hidden bg-zinc-950", className)}>
+    <div className={clsx("relative aspect-square overflow-hidden bg-zinc-950", !small && "w-full", className)}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-zinc-700">
-          <ImageOff className="h-8 w-8" aria-label="Sin foto" />
+          <ImageOff className={small ? "h-4 w-4" : "h-8 w-8"} aria-label="Sin foto" />
         </div>
       )}
     </div>

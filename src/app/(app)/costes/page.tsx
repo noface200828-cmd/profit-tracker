@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/ui";
 import { getDb, schema } from "@/db";
-import { sp, type SearchParams } from "@/lib/range";
+import { sp, todayMadrid, type SearchParams } from "@/lib/range";
 import { getCostRows } from "@/lib/server/costs";
 import { getStores } from "@/lib/server/data";
 import { CostEditor } from "./cost-editor";
@@ -13,7 +13,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Search
     <div className="space-y-4">
       <PageHeader
         title="Costes de producto"
-        subtitle="Aquí pones cuánto te cuesta cada producto. Si usas Printify y está conectado, el coste real de cada pedido entra solo y esto solo se usa como respaldo."
+        subtitle="Aquí pones cuánto te cuesta cada producto. Lo que pone «Printify automático» no hace falta rellenarlo: su coste real entra solo con cada pedido."
       />
       <div className="card grid gap-3 p-3 text-sm sm:grid-cols-3 sm:p-4">
         <div>
@@ -26,7 +26,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Search
         </div>
         <div>
           <div className="font-medium text-white">Sin coste = beneficio inflado</div>
-          <p className="text-xs text-zinc-400">Si una variante está «sin coste» y Printify no da el coste real, sus pedidos salen con más beneficio del real. Rellénala y pulsa Guardar.</p>
+          <p className="text-xs text-zinc-400">Mientras una variante esté «sin coste», sus pedidos salen con más beneficio del real. Las que ya has vendido salen las primeras: rellénalas y pulsa Guardar.</p>
         </div>
       </div>
       <CostEditor
@@ -34,6 +34,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Search
         stores={stores.map((s) => ({ id: s.id, name: s.name }))}
         suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}
         initialFilter={filter}
+        today={todayMadrid()}
       />
     </div>
   );

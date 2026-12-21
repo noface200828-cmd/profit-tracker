@@ -1,4 +1,4 @@
-import { and, eq, gte, like, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, like, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { addDays, euDistanceSales, EU_DISTANCE_SALES_THRESHOLD, type OrderProfit } from "@/lib/calc";
 import { eur } from "@/lib/format";
@@ -14,6 +14,12 @@ export interface Alert {
   href?: string;
 }
 
+/** Ventas sin IVA a otros países de la UE en el año natural, todas las tiendas y sin aplicar «Contar desde». */
+export async function getEuSalesThisYear(): Promise<number> {
+  const today = todayMadrid();
+  return euDistanceSales(await getOrderProfits(today.slice(0, 4) + "-01-01", today, undefined, { includeOld: true }));
+}
+
 /** Avisos de los últimos 30 días (para la página de Ajustes). */
 export async function getRecentAlerts(): Promise<Alert[]> {
   const today = todayMadrid();
@@ -24,30 +30,9 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
   const db = await getDb();
   const out: Alert[] = [];
 
-  // Variantes activas sin ningún coste asignado
-  const noCost = await db
-    .select({ id: schema.variants.id })
-    .from(schema.variants)
-    .innerJoin(schema.products, eq(schema.products.id, schema.variants.productId))
-    .where(
-      and(
-        eq(schema.variants.deleted, false),
-        ne(schema.products.status, "DELETED"),
-        ne(schema.products.status, "ARCHIVED"),
-        sql`not exists (select 1 from ${schema.variantCosts} vc where vc.variant_id = ${schema.variants.id})`,
-      ),
-    );
-  if (noCost.length)
-    out.push({
-      tone: "amber",
-      title: `${noCost.length} variante${noCost.length > 1 ? "s" : ""} sin coste asignado`,
-      detail: "Su beneficio se muestra como estimado/incompleto hasta que rellenes el coste.",
-      href: "/costes?filtro=sin-coste",
-    });
-
   const incomplete = orders.filter((o) => o.incomplete).length;
   if (incomplete)
-    out.push({ tone: "amber", title: `${incomplete} pedido${incomplete > 1 ? "s" : ""} con coste incompleto (30 días)`, href: "/pedidos?filtro=incompletos" });
+    out.push({ tone: "amber", title: `${incomplete} pedido${incomplete > 1 ? "s" : ""} sin el coste de algún producto (30 días)`, detail: "Hasta que lo rellenes, su beneficio sale más alto de lo real.", href: "/costes?filtro=sin-coste" });
 
   const negative = orders.filter((o) => o.profitAfterVat < 0).length;
   if (negative)
@@ -61,11 +46,22 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
   if (Number(failed[0].n) > 0)
     out.push({ tone: "rose", title: `${failed[0].n} webhook${Number(failed[0].n) > 1 ? "s" : ""} fallido${Number(failed[0].n) > 1 ? "s" : ""} (7 días)`, href: "/ajustes#webhooks" });
 
-  const syncErr = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(schema.syncRuns)
-    .where(and(gte(schema.syncRuns.startedAt, since), eq(schema.syncRuns.status, "error")));
-  if (Number(syncErr[0].n) > 0) out.push({ tone: "rose", title: `${syncErr[0].n} sincronizaciones con error (7 días)`, href: "/ajustes#sync" });
+  // Solo si la ÚLTIMA sincronización de su tipo falló: un error ya recuperado no es un aviso.
+  const runs = await db.select().from(schema.syncRuns).where(gte(schema.syncRuns.startedAt, since)).orderBy(desc(schema.syncRuns.startedAt));
+  const latest = new Map<string, (typeof runs)[number]>();
+  for (const r of runs) {
+    const what = /pedidos|orders|reconcile/.test(r.kind) ? "pedidos" : /product/.test(r.kind) ? "productos" : r.kind;
+    const key = `${r.storeId ?? ""}|${what}`;
+    if (r.status !== "running" && !latest.has(key)) latest.set(key, r);
+  }
+  const broken = [...latest.values()].filter((r) => r.status === "error");
+  if (broken.length)
+    out.push({
+      tone: "rose",
+      title: "La última actualización ha fallado",
+      detail: [...new Set(broken.map((r) => r.detail).filter(Boolean))].join(" · ").slice(0, 300),
+      href: "/ajustes#sync",
+    });
 
   const missingExp = await db.select().from(schema.expenses).where(eq(schema.expenses.missingAmount, true));
   if (missingExp.length)
@@ -77,8 +73,7 @@ export async function getAlerts(orders: OrderProfit[]): Promise<Alert[]> {
   // Sin OSS: vigilar el umbral de 10.000 € de ventas a otros países UE (año natural, ambas tiendas).
   const settings = await getCalcSettings();
   if (settings.vatRegime === "origin") {
-    const today = todayMadrid();
-    const ytd = euDistanceSales(await getOrderProfits(today.slice(0, 4) + "-01-01", today));
+    const ytd = await getEuSalesThisYear();
     const ratio = ytd / EU_DISTANCE_SALES_THRESHOLD;
     if (ratio >= 0.5)
       out.push({

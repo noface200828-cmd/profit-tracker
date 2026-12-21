@@ -2,12 +2,14 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Package, Receipt, Settings, Wallet } from "lucide-react";
+import { BarChart3, FileText, Moon, Package, Receipt, Settings, Wallet } from "lucide-react";
 import clsx from "clsx";
 
 export const NAV = [
   { href: "/", label: "Resumen", icon: BarChart3 },
+  { href: "/objetivos", label: "Objetivos", icon: Moon },
   { href: "/productos", label: "Productos", icon: Package },
+  { href: "/informe", label: "Informe", icon: FileText },
   { href: "/costes", label: "Costes", icon: Receipt },
   { href: "/gastos", label: "Gastos", icon: Wallet },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
@@ -22,7 +24,7 @@ function useKeep() {
     if (v) keep.set(k, v);
   }
   const s = keep.toString();
-  return (href: string) => (s && href !== "/ajustes" && href !== "/gastos" && href !== "/costes" ? `${href}?${s}` : href);
+  return (href: string) => (s ? `${href}?${s}` : href);
 }
 
 export function SideNav() {
@@ -36,6 +38,7 @@ export function SideNav() {
           <Link
             key={href}
             href={withKeep(href)}
+            aria-current={active ? "page" : undefined}
             className={clsx(
               "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
               active ? "bg-white font-semibold text-black" : "text-zinc-400 hover:text-white",
@@ -62,16 +65,17 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--nav-h)] grid-cols-5 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--nav-h)] grid-cols-6 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur lg:hidden"
     >
-      {NAV.map(({ href, label, icon }) => {
+      {/* En el móvil, Ajustes va arriba a la derecha. */}
+      {NAV.filter((n) => n.href !== "/ajustes").map(({ href, label, icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link
             key={href}
             href={withKeep(href)}
             aria-current={active ? "page" : undefined}
-            className={clsx("flex flex-col items-center justify-center gap-0.5 text-[11px] active:bg-zinc-900", active ? "font-semibold text-white" : "text-zinc-400")}
+            className={clsx("flex flex-col items-center justify-center gap-0.5 text-[11px] max-[359px]:text-[10px] active:bg-zinc-900", active ? "font-semibold text-white" : "text-zinc-400")}
           >
             <TabIcon icon={icon} />
             {label}

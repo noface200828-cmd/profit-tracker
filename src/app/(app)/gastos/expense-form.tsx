@@ -87,8 +87,8 @@ export function ExpenseForm({
       </div>
       <div className="col-span-2">
         <label className="label">Cambio a EUR</label>
-        <input name="fxRateToEur" inputMode="decimal" className="input num" defaultValue={value?.fxRateToEur ?? 1} />
-        <p className="mt-1 text-[11px] text-zinc-500">Solo si no pagas en euros. Si es puntual, «Desde» es el día del pago.</p>
+        <input name="fxRateToEur" inputMode="decimal" className="input num" defaultValue={value && value.currency !== "EUR" ? value.fxRateToEur : ""} placeholder="automático" />
+        <p className="mt-1 text-[11px] text-zinc-500">Si no pagas en euros, déjalo vacío y uso el cambio de hoy del BCE. Si es puntual, «Desde» es el día del pago.</p>
       </div>
       <div className="col-span-2 flex flex-col gap-2 sm:col-span-4 sm:flex-row sm:items-center">
         <button className="btn-primary w-full sm:w-auto" disabled={pending}>{pending ? "Guardando…" : value?.id ? "Guardar cambios" : "Añadir gasto"}</button>

@@ -32,6 +32,17 @@ export function expenseShare(e: ExpenseInput, selectedStores: string[], allStore
   return sel / allStores.length;
 }
 
+/**
+ * Aplica «Contar desde»: los gastos periódicos empiezan, como pronto, ese día; los puntuales
+ * pagados antes no cuentan (moverlos a esa fecha los sumaría enteros por error).
+ */
+export function expensesFrom(expenses: ExpenseInput[], countFrom: string | null | undefined): ExpenseInput[] {
+  if (!countFrom) return expenses;
+  return expenses
+    .filter((e) => (!e.endDate || e.endDate >= countFrom) && (e.period !== "once" || e.startDate >= countFrom))
+    .map((e) => (e.startDate < countFrom ? { ...e, startDate: countFrom } : e));
+}
+
 export interface FixedCostDay {
   day: string;
   total: number;

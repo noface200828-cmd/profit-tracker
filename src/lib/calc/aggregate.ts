@@ -82,7 +82,8 @@ export interface Summary {
   byCountry: GroupRow[];
   byProduct: GroupRow[];
   byVariant: GroupRow[];
-  byStore: GroupRow[];
+  /** Por tienda, ya con sus gastos fijos restados: la suma cuadra con el beneficio total. */
+  byStore: (GroupRow & { fixedCosts: number })[];
   waterfall: { afterVat: WaterfallStep[]; beforeVat: WaterfallStep[] };
 }
 
@@ -237,6 +238,25 @@ export function summarize(params: {
     };
   });
 
+  const sold = group(orders, (o) => ({ key: o.storeId, label: params.storeNames?.[o.storeId] ?? o.storeId }));
+  const byStore = params.selectedStores
+    .map((id) => {
+      const g = sold.find((x) => x.key === id) ?? emptyRow(id, params.storeNames?.[id] ?? id);
+      const f = sum(fixedCostsByDay(params.expenses, from, to, [id], params.allStores).map((x) => x.total));
+      const profitAfterVat = g.profitAfterVat - f;
+      const profitBeforeVat = g.profitBeforeVat - f;
+      return {
+        ...g,
+        fixedCosts: f,
+        profitAfterVat,
+        profitBeforeVat,
+        marginAfterVat: ratio(profitAfterVat, g.netRevenue),
+        marginBeforeVat: ratio(profitBeforeVat, g.netCollected),
+      };
+    })
+    .filter((g) => g.orders > 0 || g.fixedCosts > 0)
+    .sort((a, b) => b.profitAfterVat - a.profitAfterVat);
+
   const t = totals;
   const common: WaterfallStep[] = [
     { key: "gross", label: "Ventas brutas", value: t.grossSales, kind: "start" },
@@ -256,10 +276,7 @@ export function summarize(params: {
     totals,
     daily,
     byCountry: group(orders, (o) => ({ key: o.country ?? "??", label: o.country ?? "Desconocido" })),
-    byStore: group(orders, (o) => ({
-      key: o.storeId,
-      label: params.storeNames?.[o.storeId] ?? o.storeId,
-    })),
+    byStore,
     byProduct: groupLines(orders, (l) => ({ key: l.productKey ?? l.title, label: l.title })),
     byVariant: groupLines(orders, (l) => ({
       key: l.variantKey ?? `${l.title}|${l.variantTitle ?? ""}`,
@@ -275,7 +292,7 @@ export function summarize(params: {
       beforeVat: [
         ...common,
         ...tail,
-        { key: "net", label: "Beneficio (sin IVA)", value: t.profitBeforeVat, kind: "end" },
+        { key: "net", label: "Beneficio sin restar IVA", value: t.profitBeforeVat, kind: "end" },
       ],
     },
   };

@@ -6,10 +6,10 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Profit Tracker",
+  title: { default: "Profit Tracker", template: "%s · Profit Tracker" },
   description: "Beneficio neto real de tus tiendas Shopify",
   robots: { index: false, follow: false },
-  appleWebApp: { title: "Profit", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: "Profit", statusBarStyle: "black" },
   // iOS convierte números de pedido e importes en enlaces de teléfono si no se le dice que no.
   formatDetection: { telephone: false, date: false, address: false, email: false },
 };

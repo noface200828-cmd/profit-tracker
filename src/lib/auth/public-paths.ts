@@ -7,7 +7,7 @@ const PUBLIC_PATHS = new Set([
   "/login",
   "/favicon.ico",
   "/icon.svg",
-  "/apple-icon.png",
+  "/apple-icon",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

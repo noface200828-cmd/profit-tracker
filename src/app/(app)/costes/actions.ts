@@ -4,6 +4,7 @@ import Papa from "papaparse";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { todayMadrid } from "@/lib/range";
 import { upsertCost } from "@/lib/server/costs";
 
 const ship = z.object({ first: z.number().min(0), additional: z.number().min(0) });
@@ -43,7 +44,7 @@ export async function importCostsCsv(_prev: unknown, form: FormData) {
   const suppliers = new Set((await db.select({ id: schema.suppliers.id }).from(schema.suppliers)).map((s) => s.id));
   const errors: string[] = [];
   let saved = 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayMadrid();
   for (const [i, r] of data.entries()) {
     const line = i + 2;
     const variantId = r.variant_id && ids.has(r.variant_id) ? r.variant_id : r.sku ? bySku.get(r.sku) : undefined;

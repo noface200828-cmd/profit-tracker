@@ -30,6 +30,8 @@ Ningún dato, token ni contraseña está en el repo: todo va en variables de ent
 | Shopify | `src/lib/shopify/` | Admin GraphQL API `2026-10`, token con *client credentials grant*, importación, webhooks con HMAC y reconciliación. |
 | Proveedores | `src/lib/suppliers/` | Interfaz común `SupplierAdapter`. Printify por API; Teemdrop y AliExpress manual + CSV. |
 | UI | `src/app/(app)/` | Next.js 16 (App Router) + Tailwind, modo oscuro, pensado para móvil. |
+| Objetivos | `src/lib/calc/goals.ts`, `src/app/(app)/objetivos/` | Metas de día, semana y mes propuestas con tu ritmo real, rachas, niveles, misiones, logros y bote de premios. No guarda puntuaciones: todo se deduce de los pedidos. |
+| Informe | `src/app/(app)/informe/`, `src/app/api/informe/csv/` | Cuenta de resultados por días, semanas o meses, y descarga en CSV. |
 | Login | `src/proxy.ts`, `src/lib/auth/` | Un solo usuario: contraseña (hash bcrypt) + cookie firmada (JWT). Todo es privado salvo webhooks (HMAC) y cron (secreto). |
 
 ### Cómo se calcula (por pedido)
@@ -45,10 +47,10 @@ Beneficio c/IVA  = Beneficio s/IVA − IVA
 - **COGS** = (coste producto + manipulación) × unidades + envío del proveedor según país (tarifa de la 1ª unidad + tarifa "adicional" para el resto). Se usa el coste **vigente en la fecha del pedido** (historial). Si Printify informa el coste real del pedido, **ese manda**.
 - Las unidades reembolsadas **antes de enviarse** (restock tipo *cancel*) no generan COGS; el resto sí (en dropshipping la taza ya se ha pagado).
 - La comisión de pasarela no se devuelve al reembolsar (así funciona Shopify Payments).
-- **IVA**: por defecto régimen **sin OSS** (IVA español 21 % en toda la UE). Si te das de alta en OSS, cámbialo en Ajustes y se aplicará el tipo del país del cliente. El dashboard avisa al acercarte a los 10.000 €/año de ventas a otros países UE.
+- **IVA**: por defecto régimen **sin OSS** (IVA español 21 % en toda la UE). Si te das de alta en OSS, cámbialo en Ajustes y se aplicará el tipo del país del cliente. Ajustes enseña cuánto llevas y avisa al acercarte a los 10.000 €/año de ventas a otros países UE.
 - **Gastos fijos**: mensual = importe / días del mes, anual = importe / días del año, puntual = todo el día de la fecha. Los compartidos se reparten a partes iguales entre tiendas.
-- **Punto de equilibrio diario** = gastos fijos por día / (beneficio de contribución por € vendido).
-- Producto sin coste → el pedido se marca como **estimado/incompleto** y sale un aviso, pero no se rompe nada.
+- Producto sin coste → el pedido se marca como **incompleto** y sale el primero en Costes, pero no se rompe nada.
+- **Contar desde** (Ajustes): lo anterior a esa fecha se guarda pero no suma. La excepción es el umbral OSS, que por ley cuenta el año entero.
 
 ## Arrancar en local
 
@@ -62,6 +64,8 @@ npm run dev                         # http://localhost:3000
 ```
 
 Sin `DATABASE_URL` la base de datos es un archivo en `.data/pglite` y las migraciones se aplican solas.
+
+**En Mac, para el día a día:** doble clic en `abrir.command`. Compila la app si hay versión nueva, la arranca (bastante más rápida que `npm run dev`) y abre el navegador. Cierra la ventana de Terminal para apagarla.
 
 Otros comandos:
 
@@ -79,7 +83,7 @@ Necesita la app desplegada con HTTPS (p. ej. tu URL de Vercel).
 - **iPhone (Safari)**: abre la URL → botón *Compartir* → *Añadir a pantalla de inicio* → *Añadir*.
 - **Android (Chrome)**: abre la URL → menú ⋮ → *Instalar aplicación* (o *Añadir a pantalla de inicio*).
 
-La primera vez pedirá la contraseña dentro de la app; la sesión dura 30 días. Lo primero que se ve es el beneficio neto de hoy, y se recalcula al volver a la app. Hace falta conexión: no hay *service worker* a propósito, para no dejar datos financieros guardados en el teléfono. Sin sesión solo se sirven el login, el manifest y los iconos (lista exacta en `src/lib/auth/public-paths.ts`).
+La primera vez pedirá la contraseña dentro de la app; la sesión dura 30 días. Lo primero que se ve es el beneficio neto de hoy, y se actualiza solo mientras la app está abierta. Hace falta conexión: no hay *service worker* a propósito, para no dejar datos financieros guardados en el teléfono. Sin sesión solo se sirven el login, el manifest y los iconos (lista exacta en `src/lib/auth/public-paths.ts`).
 
 ## Variables de entorno
 
@@ -90,7 +94,7 @@ Mira `.env.example`. Resumen:
 | `APP_PASSWORD_HASH` | Hash bcrypt de tu contraseña (producción). En local vale `APP_PASSWORD` en claro. |
 | `SESSION_SECRET` | ≥ 32 caracteres aleatorios (`openssl rand -base64 48`). |
 | `DATABASE_URL` | Cadena de Supabase (*Transaction pooler*, puerto 6543). Obligatoria en Vercel. |
-| `SHOPIFY_<TIENDA>_SHOP` / `_CLIENT_ID` / `_CLIENT_SECRET` | Credenciales de cada tienda (`<TIENDA>` = `MONDNAH`, `SPOTHOG`…). |
+| `SHOPIFY_<TIENDA>_SHOP` / `_CLIENT_ID` / `_CLIENT_SECRET` | Credenciales de cada tienda (`<TIENDA>` = la clave que pusiste en `STORES`). |
 | `PRINTIFY_API_TOKEN` | Token personal de Printify. |
 | `CRON_SECRET` | Protege `/api/cron/sync`. |
 | `APP_URL` | Solo si usas dominio propio (para registrar webhooks). |
@@ -106,20 +110,21 @@ Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. 
 3. En la versión de la app, en **Access scopes**, marca solo lectura:
    `read_orders`, `read_all_orders` (para el histórico de más de 60 días), `read_products`, `read_inventory`, `read_shopify_payments_payouts`.
    Si Shopify pide justificar `read_all_orders`: "cálculo de beneficio histórico de mi propia tienda".
-4. **Release** la versión y luego **Install app** en la tienda (Mondnah).
+4. **Release** la versión y luego **Install app** en la tienda.
 5. En **Settings** copia el **Client ID** y el **Client secret**.
 6. Ponlos en Vercel (o en `.env.local`):
-   `SHOPIFY_MONDNAH_SHOP=mondnah` (el subdominio de `mondnah.myshopify.com`), `SHOPIFY_MONDNAH_CLIENT_ID=…`, `SHOPIFY_MONDNAH_CLIENT_SECRET=…`.
-7. En la app: **Ajustes → Mondnah → Probar conexión → Importar productos → Importar histórico de pedidos → Registrar webhooks**.
-8. Repite con SpotHog (`SHOPIFY_SPOTHOG_*`). Una sola app del Dev Dashboard puede instalarse en las dos tiendas si están en tu misma organización; entonces el Client ID/secret es el mismo.
+   `SHOPIFY_MITIENDA_SHOP=mitienda` (el subdominio de `mitienda.myshopify.com`), `SHOPIFY_MITIENDA_CLIENT_ID=…`, `SHOPIFY_MITIENDA_CLIENT_SECRET=…`.
+7. En la app: **Ajustes → Mi Tienda → Probar conexión → Importar productos → Importar histórico de pedidos → Registrar webhooks**.
+8. Repite con cada tienda. Una sola app del Dev Dashboard puede instalarse en las dos tiendas si están en tu misma organización; entonces el Client ID/secret es el mismo.
 
 **Tienda nueva**: añádela a `STORES` (o Ajustes → *Añadir tienda*) y define `SHOPIFY_NUEVA_*`.
 
 ### Sincronización automática
 
+- **Al usar la app**: al abrirla, y cada 10 minutos mientras está abierta, trae lo nuevo de Shopify y Printify. El botón «Actualizado hace X min» lo fuerza. Funciona también en local, donde no llegan webhooks.
 - **Webhooks**: `orders/create`, `orders/updated`, `orders/cancelled`, `refunds/create`, `products/create`, `products/update`, `products/delete` → `/api/webhooks/shopify`. Se verifica la firma HMAC con el *client secret* y se ignoran duplicados.
 - **Reconciliación**: Vercel Cron llama a `/api/cron/sync` cada día a las 04:00 UTC y vuelve a leer lo modificado en los últimos 3 días (por si se perdió un webhook) y los costes de Printify.
-- Productos nuevos entran solos como **sin coste asignado** y aparecen en el aviso del dashboard.
+- Productos nuevos entran solos como **sin coste asignado** y aparecen en **Costes**.
 
 ## Printify
 

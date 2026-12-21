@@ -186,7 +186,9 @@ export function computeOrderProfit(order: OrderInput, idx: CostIndex, s: CalcSet
     idxs.forEach((i, k) => {
       lineCogs[i] += baseSum > 0 ? (supplierInOrderCcy * base[k]) / baseSum : supplierInOrderCcy / idxs.length;
     });
-    cogsProduct += supplierInOrderCcy;
+    const supplierShipping = (supplier.shipping ?? 0) / fx;
+    cogsShipping += supplierShipping;
+    cogsProduct += supplierInOrderCcy - supplierShipping;
   }
 
   const cogs = cogsProduct + cogsShipping;

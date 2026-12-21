@@ -48,6 +48,9 @@ const toDraft = (r: CostRow): Draft => {
     supplierId: r.supplierId ?? "",
   };
 };
+/** Necesita que alguien ponga el coste a mano. */
+const needsCost = (r: CostRow) => r.unitsMissing > 0 || (!r.current && !r.auto);
+const units = (n: number) => `${n} ud${n === 1 ? "" : "s"}.`;
 const parse = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
 export function CostEditor({
@@ -55,34 +58,42 @@ export function CostEditor({
   suppliers,
   stores,
   initialFilter,
+  today,
 }: {
   rows: CostRow[];
   suppliers: { id: string; name: string }[];
   stores: { id: string; name: string }[];
   initialFilter: string;
+  today: string;
 }) {
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(rows.map((r) => [r.variantId, toDraft(r)])));
-  const [dirty, setDirty] = useState<Set<string>>(new Set());
+  // Solo se guarda lo que se ha tocado; el resto se lee siempre de `rows`, que puede cambiar
+  // (p. ej. al entrar una variante nueva con la actualización automática).
+  const [edits, setEdits] = useState<Record<string, Draft>>({});
+  const draftOf = (r: CostRow) => edits[r.variantId] ?? toDraft(r);
+  const dirty = new Set(Object.keys(edits));
   const [q, setQ] = useState("");
   const [store, setStore] = useState("todas");
   const [onlyMissing, setOnlyMissing] = useState(initialFilter === "sin-coste");
-  const today = new Date().toISOString().slice(0, 10);
+  const [showHidden, setShowHidden] = useState(false);
   const [effective, setEffective] = useState(today);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, start] = useTransition();
   const [imp, importAction, importing] = useActionState(importCostsCsv, undefined);
 
+  // Lo oculto no molesta, salvo que se haya vendido y le falte el coste.
+  const listed = useMemo(() => rows.filter((r) => showHidden || !r.hidden || r.unitsMissing > 0), [rows, showHidden]);
+  const hiddenCount = rows.filter((r) => r.hidden && r.unitsMissing === 0).length;
   const visible = useMemo(
     () =>
-      rows.filter(
+      listed.filter(
         (r) =>
           (store === "todas" || r.storeId === store) &&
-          (!onlyMissing || !r.current) &&
+          (!onlyMissing || needsCost(r)) &&
           `${r.productTitle} ${r.variantTitle} ${r.sku ?? ""}`.toLowerCase().includes(q.toLowerCase()),
       ),
-    [rows, store, onlyMissing, q],
+    [listed, store, onlyMissing, q],
   );
-  const missingCount = rows.filter((r) => !r.current).length;
+  const missingCount = listed.filter(needsCost).length;
   const groups = useMemo(() => {
     const out: Group[] = [];
     const idx = new Map<string, Group>();
@@ -96,36 +107,33 @@ export function CostEditor({
       }
       g.rows.push(r);
     }
-    return out;
+    // Primero lo que más unidades ha vendido sin coste: es lo que más falsea el beneficio.
+    const sold = (g: Group) => g.rows.reduce((a, r) => a + r.unitsMissing, 0);
+    return out.sort((a, b) => sold(b) - sold(a));
   }, [visible]);
   const multiStore = stores.length > 1;
 
-  const set = (id: string, k: keyof Draft, v: string) => {
-    setDrafts((d) => ({ ...d, [id]: { ...d[id], [k]: v } }));
-    setDirty((d) => new Set(d).add(id));
-  };
+  const set = (r: CostRow, k: keyof Draft, v: string) =>
+    setEdits((e) => ({ ...e, [r.variantId]: { ...(e[r.variantId] ?? toDraft(r)), [k]: v } }));
 
   /** Copia los envíos de la fila a todas las visibles del mismo proveedor (útil para tazas de Printify). */
   const copyShipping = (from: CostRow) => {
-    const src = drafts[from.variantId];
-    setDrafts((d) => {
-      const next = { ...d };
-      for (const r of visible)
-        if (r.variantId !== from.variantId && (d[r.variantId].supplierId || "") === (src.supplierId || ""))
-          next[r.variantId] = { ...d[r.variantId], DE_f: src.DE_f, DE_a: src.DE_a, IT_f: src.IT_f, IT_a: src.IT_a, REST_f: src.REST_f, REST_a: src.REST_a };
+    const src = draftOf(from);
+    const ship = { DE_f: src.DE_f, DE_a: src.DE_a, IT_f: src.IT_f, IT_a: src.IT_a, REST_f: src.REST_f, REST_a: src.REST_a };
+    setEdits((e) => {
+      const next = { ...e };
+      for (const r of visible) {
+        const d = e[r.variantId] ?? toDraft(r);
+        if (r.variantId !== from.variantId && d.supplierId === src.supplierId) next[r.variantId] = { ...d, ...ship };
+      }
       return next;
-    });
-    setDirty((d) => {
-      const n = new Set(d);
-      for (const r of visible) if ((drafts[r.variantId].supplierId || "") === (src.supplierId || "")) n.add(r.variantId);
-      return n;
     });
   };
 
   const save = () => {
-    const items = [...dirty].map((id) => {
-      const d = drafts[id];
-      const row = rows.find((r) => r.variantId === id)!;
+    const sent = edits;
+    const items = Object.entries(sent).map(([id, d]) => {
+      const row = rows.find((r) => r.variantId === id);
       const shipping: Record<string, { first: number; additional: number }> = {};
       for (const k of ["DE", "IT", "REST"] as const) {
         const f = parse(d[`${k}_f`]);
@@ -135,7 +143,7 @@ export function CostEditor({
       return {
         variantId: id,
         // Primer coste de una variante: vale para todo su histórico.
-        effectiveFrom: row.current ? effective : "2000-01-01",
+        effectiveFrom: row?.current ? effective : "2000-01-01",
         productCost: parse(d.productCost) ?? NaN,
         handlingCost: parse(d.handlingCost) ?? 0,
         shipping,
@@ -150,19 +158,20 @@ export function CostEditor({
     start(async () => {
       const r = await saveCosts(items);
       setMsg(r.ok ? { ok: true, text: `Guardadas ${r.saved} variantes.` } : { ok: false, text: r.error ?? "Error" });
-      if (r.ok) setDirty(new Set());
+      // Si has seguido escribiendo mientras guardaba, eso no se pierde.
+      if (r.ok) setEdits((e) => Object.fromEntries(Object.entries(e).filter(([id, d]) => sent[id] !== d)));
     });
   };
 
   const input = (r: CostRow, f: Field, className?: string) => {
-    const d = drafts[r.variantId];
+    const d = draftOf(r);
     return (
       <input
         inputMode="decimal"
         placeholder="—"
         className={clsx("input num px-2 py-1 text-right", className)}
         value={d[f.k]}
-        onChange={(e) => set(r.variantId, f.k, e.target.value)}
+        onChange={(e) => set(r, f.k, e.target.value)}
         aria-label={`${f.group}${f.group === f.label ? "" : ` (${f.label})`} — ${r.productTitle} ${r.variantTitle}`}
       />
     );
@@ -170,20 +179,24 @@ export function CostEditor({
   const supplierSelect = (r: CostRow, className?: string) => (
     <select
       className={clsx("input px-2 py-1", className)}
-      value={drafts[r.variantId].supplierId}
-      onChange={(e) => set(r.variantId, "supplierId", e.target.value)}
+      value={draftOf(r).supplierId}
+      onChange={(e) => set(r, "supplierId", e.target.value)}
       aria-label={`Proveedor — ${r.productTitle} ${r.variantTitle}`}
     >
       <option value="">—</option>
       {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
     </select>
   );
-  const status = (r: CostRow) =>
-    r.current ? (
-      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-400">con coste</span>
-    ) : (
-      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-white bg-white px-1.5 py-0.5 text-[11px] font-semibold text-black">sin coste</span>
-    );
+  const status = (r: CostRow) => {
+    const base = "inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px]";
+    if (needsCost(r))
+      return (
+        <span className={clsx(base, "border-white bg-white font-semibold text-black")}>
+          {r.unitsMissing > 0 ? `${units(r.unitsMissing)} vendidas sin coste` : "sin coste"}
+        </span>
+      );
+    return <span className={clsx(base, "border-zinc-800 text-zinc-400")}>{r.auto ? "Printify automático" : "con coste"}</span>;
+  };
   const variantMeta = (r: CostRow) => (
     <>
       {r.price != null && <span>PVP {String(r.price).replace(".", ",")} €</span>}
@@ -196,7 +209,7 @@ export function CostEditor({
     </>
   );
   const groupHead = (g: Group) => {
-    const missing = g.rows.filter((r) => !r.current).length;
+    const missing = g.rows.filter(needsCost).length;
     return (
       <>
         <span className="font-semibold text-white">{g.productTitle}</span>
@@ -233,8 +246,14 @@ export function CostEditor({
         </div>
         <label className="check text-sm text-zinc-300 lg:pb-2">
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
-          Ver solo las que no tienen coste ({missingCount})
+          Solo sin coste ({missingCount})
         </label>
+        {hiddenCount > 0 && (
+          <label className="check text-sm text-zinc-300 lg:pb-2">
+            <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+            Ver ocultos ({hiddenCount})
+          </label>
+        )}
         <div className="flex gap-2 max-sm:*:flex-1 sm:ml-auto">
           <a href="/api/costes/csv" className="btn" title="Descargar todos los costes en una hoja (CSV)"><Download className="h-4 w-4" /> Exportar</a>
           <button className="btn-primary" onClick={save} disabled={saving || dirty.size === 0}>

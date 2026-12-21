@@ -48,6 +48,10 @@ body {
   }
 }
 
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-white;
+}
+
 /* Cifras alineadas en tablas */
 .num {
   font-variant-numeric: tabular-nums;
@@ -88,7 +92,7 @@ body {
   @apply inline-flex items-center text-sm text-zinc-400 hover:text-white max-lg:min-h-11 max-lg:pr-4;
 }
 .label {
-  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+  @apply mb-1 block text-xs font-medium text-zinc-400;
 }
 
 /* Segmentado blanco/negro (selector de tienda, IVA, etc.) */
@@ -139,11 +143,6 @@ body {
 }
 @keyframes twinkle {
   50% { opacity: 0.35; }
-}
-
-:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

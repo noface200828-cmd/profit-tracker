@@ -11,7 +11,7 @@ const passes = (r: Response) => r.headers.get("x-middleware-next") === "1";
 describe("proxy: qué se sirve sin sesión", () => {
   it("deja pasar el login, el manifest y todos sus iconos", async () => {
     const icons = manifest().icons!.map((i) => i.src);
-    for (const p of ["/login", "/manifest.webmanifest", "/apple-icon.png", "/icon.svg", "/favicon.ico", ...icons])
+    for (const p of ["/login", "/manifest.webmanifest", "/apple-icon", "/icon.svg", "/favicon.ico", ...icons])
       expect(passes(await get(p)), p).toBe(true);
   });
 

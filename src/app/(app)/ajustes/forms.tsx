@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import clsx from "clsx";
-import type { CalcSettings } from "@/lib/calc";
+import { EU_DISTANCE_SALES_THRESHOLD, type CalcSettings } from "@/lib/calc";
+import { eur, eurShort } from "@/lib/format";
 import { addStore, demoData, registerWebhooks, runSupplierSync, runSync, saveSettings, testConnection } from "./actions";
 
 type Result = { ok: boolean; message: string } | undefined;
@@ -14,7 +15,7 @@ function Msg({ r }: { r: Result }) {
 
 const p100 = (n: number) => String(Math.round(n * 10000) / 100).replace(".", ",");
 
-export function SettingsForm({ s }: { s: CalcSettings }) {
+export function SettingsForm({ s, euSales }: { s: CalcSettings; euSales: number }) {
   const [r, action, pending] = useActionState(saveSettings, undefined);
   const rule = (k: string, label: string) => {
     const v = s.gatewayFeeRules[k] ?? { pct: 0, fixed: 0 };
@@ -60,6 +61,15 @@ export function SettingsForm({ s }: { s: CalcSettings }) {
             OSS es obligatorio cuando tus ventas sin IVA a clientes de <b className="text-zinc-200">otros países de la UE</b> pasan de 10.000 € al año, sumando todas tus tiendas.
             Por debajo de esa cifra puedes seguir sin OSS. Lo vigilamos en «Avisos». Confírmalo con tu gestor.
           </p>
+          <div className="mt-3 max-w-md">
+            <div className="flex justify-between text-xs text-zinc-300">
+              <span>Llevas este año</span>
+              <span className="num">{eur(euSales)} de {eurShort(EU_DISTANCE_SALES_THRESHOLD)}</span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (euSales / EU_DISTANCE_SALES_THRESHOLD) * 100)}%` }} />
+            </div>
+          </div>
         </fieldset>
         <div>
           <label className="label">Tipos de IVA por país (%)</label>
@@ -157,11 +167,11 @@ export function AddStoreForm() {
     <form action={action} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
       <div>
         <label className="label">Nombre</label>
-        <input name="name" className="input py-1.5" placeholder="p. ej. Geheimtassen" />
+        <input name="name" className="input py-1.5" placeholder="p. ej. Mi tienda" />
       </div>
       <div>
         <label className="label">Clave de entorno</label>
-        <input name="envKey" className="input py-1.5" placeholder="GEHEIMTASSEN" />
+        <input name="envKey" className="input py-1.5" placeholder="MITIENDA" />
       </div>
       <button className="btn" disabled={pending}>Añadir tienda</button>
       <Msg r={r} />

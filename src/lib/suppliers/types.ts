@@ -13,6 +13,8 @@ export interface SupplierOrderCost {
   taxCost: number;
   currency: string;
   status: string;
+  /** Pedido cancelado en el proveedor: ya no cuesta nada, hay que borrar el coste guardado. */
+  cancelled?: boolean;
   /** SKUs de las líneas que sirve el proveedor. Sirve para saber qué líneas de Shopify cubre. */
   skus?: string[];
 }

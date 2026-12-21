@@ -4,4 +4,6 @@ export * from "./vat";
 export * from "./order";
 export * from "./expenses";
 export * from "./aggregate";
+export * from "./periods";
+export * from "./goals";
 export * from "./defaults";

@@ -16,13 +16,13 @@ const HOURS = [0, 6, 12, 18, 24];
  * El horizonte son los 0 € y la luz que asoma por él marca la hora que es.
  * Arrastrando el dedo se recorre; debajo sale el pedido señalado, que enlaza a su desglose.
  */
-export function TodaySky({ stars, horizon, now, allHref }: {
+export function TodaySky({ stars, horizon, now, query }: {
   stars: SkyStar[];
   horizon: number;
   /** Minuto actual del día en Madrid. */
   now: number;
-  /** Lista de los pedidos de hoy. */
-  allHref: string;
+  /** Filtros de hoy para los enlaces (rango y tienda). */
+  query: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export function TodaySky({ stars, horizon, now, allHref }: {
       {current && (
         <div className="mt-4 overflow-hidden rounded-[1.25rem] border border-zinc-800">
           <Link
-            href={`/pedidos/detalle?id=${encodeURIComponent(current.id)}`}
+            href={`/pedidos/detalle?${query}&id=${encodeURIComponent(current.id)}`}
             prefetch={false}
             className="flex min-h-15 items-center gap-3 pl-4 pr-3 transition-colors hover:bg-zinc-950 active:bg-zinc-900"
           >
@@ -121,7 +121,7 @@ export function TodaySky({ stars, horizon, now, allHref }: {
             <span className={clsx("num text-lg font-semibold tracking-[-0.02em]", current.profit < 0 ? "text-red-400" : "text-white")}>{eur(current.profit)}</span>
             <ChevronRight className="h-4.5 w-4.5 shrink-0 text-zinc-400" aria-hidden />
           </Link>
-          <Link href={allHref} className="flex min-h-11.5 items-center justify-between border-t border-zinc-800 pl-4 pr-3 text-[0.9375rem] font-medium transition-colors hover:bg-zinc-950 active:bg-zinc-900">
+          <Link href={`/pedidos?${query}`} className="flex min-h-11.5 items-center justify-between border-t border-zinc-800 pl-4 pr-3 text-[0.9375rem] font-medium transition-colors hover:bg-zinc-950 active:bg-zinc-900">
             {stars.length === 1 ? "Ver el pedido" : `Ver los ${stars.length} pedidos`}
             <ChevronRight className="h-4.5 w-4.5 text-zinc-400" aria-hidden />
           </Link>

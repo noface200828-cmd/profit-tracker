@@ -4,7 +4,7 @@ import { Star } from "@/components/star";
 import { clock, eur, pct } from "@/lib/format";
 
 export interface DayOrder {
-  id: string;
+  href: string;
   name: string;
   minute: number;
   place: string;
@@ -37,10 +37,10 @@ export function DayOrders({ title, total, orders }: { title: string; total: numb
         </thead>
         <tbody>
           {orders.map((o) => (
-            <tr key={o.id} className="group relative active:bg-zinc-900">
+            <tr key={o.href} className="group relative active:bg-zinc-900">
               <th scope="row" className={clsx(cell, "text-left font-normal")}>
                 {/* El enlace cubre la fila entera */}
-                <Link href={`/pedidos/detalle?id=${encodeURIComponent(o.id)}`} prefetch={false} className="flex min-h-14 items-center gap-2.5 py-2 after:absolute after:inset-0">
+                <Link href={o.href} prefetch={false} className="flex min-h-14 items-center gap-2.5 py-2 after:absolute after:inset-0">
                   <span className="flex w-6.5 shrink-0 justify-center">
                     <Star size={o.size} hollow={o.incomplete} className={ink(o.profit)} />
                   </span>

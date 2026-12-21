@@ -1,3 +1,4 @@
+import Link from "next/link";
 import clsx from "clsx";
 import { TodaySky } from "@/components/today-sky";
 import type { Totals } from "@/lib/calc";
@@ -14,14 +15,18 @@ export function TodayHero({
   orders,
   now,
   store,
+  goal,
 }: {
   today: Totals;
-  yesterday: Totals;
+  /** null = ayer no cuenta (anterior a «Contar desde»). */
+  yesterday: Totals | null;
   orders: SkyOrder[];
   /** Minuto actual del día en Madrid. */
   now: number;
   /** Tienda elegida en los filtros; null = todas. */
   store: { id: string; name: string } | null;
+  /** Meta de hoy. */
+  goal?: React.ReactNode;
 }) {
   const t = today;
   const { whole, rest } = eurParts(t.profitAfterVat);
@@ -66,20 +71,24 @@ export function TodayHero({
         </p>
         {t.incompleteOrders > 0 && (
           <p className="mt-2 text-pretty text-[0.9375rem] leading-[1.3125rem] text-zinc-200">
-            Es una estimación: falta el coste de {t.incompleteOrders === 1 ? "1 pedido" : `${t.incompleteOrders} pedidos`} (estrella hueca), así que el beneficio real es menor.
+            Es una estimación: falta el coste de {t.incompleteOrders === 1 ? "1 pedido" : `${t.incompleteOrders} pedidos`} (estrella hueca), así que el beneficio real es menor.{" "}
+            <Link href="/costes?filtro=sin-coste" className="underline decoration-zinc-600 underline-offset-4 hover:decoration-white">Rellenar costes</Link>
           </p>
         )}
       </div>
 
       <div className="mt-1 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <TodaySky stars={sky.stars} horizon={sky.horizon} now={now} allHref={`/pedidos?rango=today${store ? `&tienda=${encodeURIComponent(store.id)}` : ""}`} />
+        <TodaySky stars={sky.stars} horizon={sky.horizon} now={now} query={`rango=today${store ? `&tienda=${encodeURIComponent(store.id)}` : ""}`} />
       </div>
 
+      <div>
       <dl className="mt-5 grid grid-cols-3 gap-3 lg:mt-8">
         {stat("Ventas", t.netCollected)}
         {stat("Sin restar IVA", t.profitBeforeVat)}
-        {stat("Ayer completo", yesterday.profitAfterVat)}
+        {yesterday && stat("Ayer completo", yesterday.profitAfterVat)}
       </dl>
+      {goal && <div className="mt-7">{goal}</div>}
+      </div>
     </section>
   );
 }
