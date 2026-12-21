@@ -76,6 +76,15 @@ npm run db:generate      # genera una migración nueva tras cambiar src/db/schem
 npm run hash-password -- "tu-contraseña"
 ```
 
+## Usarla como app en el móvil
+
+Necesita la app desplegada con HTTPS (p. ej. tu URL de Vercel).
+
+- **iPhone (Safari)**: abre la URL → botón *Compartir* → *Añadir a pantalla de inicio* → *Añadir*.
+- **Android (Chrome)**: abre la URL → menú ⋮ → *Instalar aplicación* (o *Añadir a pantalla de inicio*).
+
+La primera vez pedirá la contraseña dentro de la app; la sesión dura 30 días. Lo primero que se ve es el beneficio neto de hoy, y se actualiza solo mientras la app está abierta. Hace falta conexión: no hay *service worker* a propósito, para no dejar datos financieros guardados en el teléfono. Sin sesión solo se sirven el login, el manifest y los iconos (lista exacta en `src/lib/auth/public-paths.ts`).
+
 ## Variables de entorno
 
 Mira `.env.example`. Resumen:

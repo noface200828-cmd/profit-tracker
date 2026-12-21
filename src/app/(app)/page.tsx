@@ -2,13 +2,14 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { DailyChart } from "@/components/charts";
-import { Moon } from "@/components/moon";
+import { TodayHero } from "@/components/today-hero";
+import { TodayMoon } from "@/components/today-moon";
 import { Card, Delta, PageHeader } from "@/components/ui";
 import { diffDays, groupDaily, type GroupRow, type PeriodUnit, type WaterfallStep } from "@/lib/calc";
-import { countryName, dayEs, eur, eurShort, flag, num, pct } from "@/lib/format";
-import { filterParams, readFilters, type SearchParams } from "@/lib/range";
-import { getDashboard, getStores } from "@/lib/server/data";
-import { getGoals, type GoalsView } from "@/lib/server/goals";
+import { countryName, dayEs, eur, flag, num, pct } from "@/lib/format";
+import { filterParams, minuteMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
+import { getDashboard, getOrderTimes, getStores } from "@/lib/server/data";
+import { getGoals } from "@/lib/server/goals";
 import { credsFor } from "@/lib/shopify/client";
 
 const CHART_TITLE: Record<PeriodUnit, string> = { day: "por día", week: "por semana", month: "por mes" };
@@ -16,17 +17,44 @@ const CHART_TITLE: Record<PeriodUnit, string> = { day: "por día", week: "por se
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   const stores = await getStores();
   const f = await readFilters(searchParams, stores.map((s) => s.id));
-  const [{ current, previous, clippedBy, from, to }, goals] = await Promise.all([getDashboard(f.from, f.to, f.selected), getGoals()]);
+  const today = todayMadrid();
+  const [{ current, previous, clippedBy, from, to }, goals, day] = await Promise.all([
+    getDashboard(f.from, f.to, f.selected),
+    getGoals(),
+    getDashboard(today, today, f.selected),
+  ]);
+  const times = await getOrderTimes(day.orders.map((o) => o.orderId));
+  const names = Object.fromEntries(stores.map((s) => [s.id, s.name]));
+  const todayOrders = day.orders.map((o) => ({
+    id: o.orderId,
+    name: o.name,
+    storeName: names[o.storeId] ?? o.storeId,
+    minute: minuteMadrid(times.get(o.orderId)),
+    profit: o.profitAfterVat,
+    collected: o.netCollected,
+    incomplete: o.incomplete,
+  }));
   const t = current.totals;
   const p = previous?.totals;
   const view = f.view;
   const anyConnected = stores.some((s) => credsFor(s.envKey) != null);
   const keep = filterParams(await searchParams);
 
+  const store = stores.find((s) => s.id === f.store) ?? null;
   const header = (
-    <PageHeader title="Resumen">
-      <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
-    </PageHeader>
+    <>
+      <TodayHero
+        today={day.current.totals}
+        yesterday={day.previous?.totals ?? null}
+        orders={todayOrders}
+        now={minuteMadrid()}
+        store={store}
+        moon={<TodayMoon day={goals?.days.at(-1)} streak={goals?.streak.current ?? 0} filtered={store != null} incomplete={day.current.totals.incompleteOrders > 0} />}
+      />
+      <PageHeader title="Resumen">
+        <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
+      </PageHeader>
+    </>
   );
 
   if (t.orders === 0) {
@@ -64,24 +92,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
     <div className="space-y-4">
       {header}
 
-      <section className="flex flex-col gap-8 pb-2 pt-2 lg:flex-row lg:items-center lg:justify-between lg:pt-6">
-        <div>
-          <div className="text-sm text-zinc-400">Beneficio neto, {con ? "IVA descontado" : "sin restar IVA"}</div>
-          <div className={clsx("num mt-1 text-[clamp(2.75rem,11vw,5.5rem)] font-semibold leading-none tracking-[-0.045em]", profit < 0 && "text-red-400")}>{eur(profit)}</div>
-          <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-zinc-400">
-            {p && <span className="flex items-baseline gap-1.5"><Delta cur={profit} prev={con ? p.profitAfterVat : p.profitBeforeVat} danger={profit < 0} /> que el periodo anterior</span>}
-            <span>
-              {con ? "Sin restar IVA" : "Con IVA descontado"}{" "}
-              <span className={clsx("num text-lg font-semibold", other < 0 ? "text-red-400" : "text-zinc-200")}>{eur(other)}</span>
-            </span>
-          </div>
-          {t.incompleteOrders > 0 && (
-            <Link href="/costes?filtro=sin-coste" className="mt-3 inline-block text-xs text-zinc-400 underline decoration-zinc-600 underline-offset-4 hover:text-white">
-              El real es menor: falta el coste de un producto en {t.incompleteOrders} pedido{t.incompleteOrders === 1 ? "" : "s"}
-            </Link>
-          )}
+      <section className="pb-2 pt-2">
+        <div className="text-sm text-zinc-400">Beneficio neto, {con ? "IVA descontado" : "sin restar IVA"}</div>
+        <div className={clsx("num mt-1 text-[clamp(2.5rem,11vw,4rem)] font-semibold leading-none tracking-[-0.045em]", profit < 0 && "text-red-400")}>{eur(profit)}</div>
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-zinc-400">
+          {p && <span className="flex items-baseline gap-1.5"><Delta cur={profit} prev={con ? p.profitAfterVat : p.profitBeforeVat} danger={profit < 0} /> que el periodo anterior</span>}
+          <span>
+            {con ? "Sin restar IVA" : "Con IVA descontado"}{" "}
+            <span className={clsx("num text-lg font-semibold", other < 0 ? "text-red-400" : "text-zinc-200")}>{eur(other)}</span>
+          </span>
         </div>
-        {goals && <TodayGoal goals={goals} />}
+        {t.incompleteOrders > 0 && (
+          <Link href="/costes?filtro=sin-coste" className="mt-3 inline-block text-xs text-zinc-400 underline decoration-zinc-600 underline-offset-4 hover:text-white">
+            El real es menor: falta el coste de un producto en {t.incompleteOrders} pedido{t.incompleteOrders === 1 ? "" : "s"}
+          </Link>
+        )}
       </section>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-zinc-900 py-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0 lg:divide-x lg:divide-zinc-900 lg:[&>*:not(:first-child)]:pl-6">
@@ -124,25 +149,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         Ver la cuenta de resultados completa y descargarla
       </Link>
     </div>
-  );
-}
-
-/** La luna de hoy: siempre con todas las tiendas, sin filtros. */
-function TodayGoal({ goals }: { goals: GoalsView }) {
-  const d = goals.days.at(-1)!;
-  if (d.goal == null) return null;
-  const { current } = goals.streak;
-  return (
-    <Link href="/objetivos" className="group flex items-center gap-5 rounded-3xl lg:pr-6">
-      <Moon value={d.profit / d.goal} size={112} />
-      <div>
-        <div className="font-semibold underline decoration-transparent underline-offset-4 transition group-hover:decoration-white">
-          {d.done ? "Meta de hoy cumplida" : <>Hoy te faltan <span className="num">{eur(d.goal - d.profit)}</span></>}
-        </div>
-        <div className="num mt-1 text-sm text-zinc-400">{eur(d.profit)} de {eurShort(d.goal)}</div>
-        {current > 0 && <div className="mt-1 text-sm text-zinc-400">Racha de {current} {current === 1 ? "día" : "días"}</div>}
-      </div>
-    </Link>
   );
 }
 

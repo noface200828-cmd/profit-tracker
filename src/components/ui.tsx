@@ -1,3 +1,4 @@
+import Link from "next/link";
 import clsx from "clsx";
 import { delta, eur, pct } from "@/lib/format";
 
@@ -5,7 +6,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+        <h1 className="text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.05em] text-white lg:text-2xl lg:tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {children}
@@ -56,6 +57,39 @@ export function Card({
       {children}
     </section>
   );
+}
+
+/** Fila de una tabla en móvil: a la izquierda qué es, a la derecha el beneficio. Con `href`, toda la fila es pulsable. */
+export function MobileRow({
+  title,
+  sub,
+  value,
+  valueSub,
+  badges,
+  href,
+}: {
+  title: string;
+  sub?: string;
+  value: number | null | undefined;
+  valueSub?: string;
+  badges?: React.ReactNode;
+  href?: string;
+}) {
+  const body = (
+    <>
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-sm font-medium text-white">{title}</div>
+        {sub && <div className="mt-0.5 text-xs text-zinc-400">{sub}</div>}
+        {badges && <div className="mt-1 flex flex-wrap gap-1">{badges}</div>}
+      </div>
+      <div className="num shrink-0 text-right">
+        <div className={clsx("text-base font-semibold", (value ?? 0) < 0 ? "text-red-400" : "text-white")}>{eur(value)}</div>
+        {valueSub && <div className="text-xs text-zinc-400">{valueSub}</div>}
+      </div>
+    </>
+  );
+  const cls = "-mx-3 flex min-h-14 items-center gap-3 px-3 py-2.5";
+  return href ? <Link href={href} prefetch={false} className={clsx(cls, "active:bg-zinc-900")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 /**

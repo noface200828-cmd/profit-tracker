@@ -206,7 +206,7 @@ function Calendar({ g, month }: { g: GoalsView; month?: string }) {
   const prev = addDays(first, -1).slice(0, 7);
   const next = addDays(first, total).slice(0, 7);
   const met = g.days.filter((d) => d.from.startsWith(m) && d.done).length;
-  const link = "text-sm text-zinc-400 underline decoration-zinc-700 underline-offset-4 hover:text-white";
+  const link = "max-lg:inline-flex max-lg:min-h-11 max-lg:items-center text-sm text-zinc-400 underline decoration-zinc-700 underline-offset-4 hover:text-white";
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
@@ -232,7 +232,7 @@ function Calendar({ g, month }: { g: GoalsView; month?: string }) {
           );
         })}
       </div>
-      <div className="mt-4 flex justify-between">
+      <div className="mt-4 flex justify-between max-lg:mt-2">
         {prev >= g.from.slice(0, 7) ? <Link scroll={false} href={`/objetivos?mes=${prev}`} className={link}>{monthName(prev + "-01")}</Link> : <span />}
         {next <= thisMonth && <Link scroll={false} href={next === thisMonth ? "/objetivos" : `/objetivos?mes=${next}`} className={link}>{monthName(next + "-01")}</Link>}
       </div>

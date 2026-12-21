@@ -7,6 +7,7 @@ import { credsFor, SHOPIFY_API_VERSION } from "@/lib/shopify/client";
 import { getEuSalesThisYear, getRecentAlerts } from "@/lib/server/alerts";
 import { getCalcSettings } from "@/lib/server/settings";
 import { printify } from "@/lib/suppliers/printify";
+import { logout } from "@/app/login/actions";
 import { AddStoreForm, DemoActions, PrintifyAction, SettingsForm, StoreActions } from "./forms";
 
 export const maxDuration = 300;
@@ -35,7 +36,7 @@ export default async function SettingsPage() {
           <ul className="divide-y divide-zinc-900">
             {alerts.map((a, i) => {
               const body = (
-                <div className="flex items-start gap-3 py-2.5">
+                <div className="flex items-start gap-3 py-2.5 max-lg:min-h-11">
                   <span
                     className={clsx(
                       "mt-1.5 h-2 w-2 shrink-0 rounded-full",
@@ -117,7 +118,7 @@ export default async function SettingsPage() {
       <Card title="Registro de sincronizaciones" id="sync">
         <div className="space-y-1 text-sm">
           {runs.map((r) => (
-            <div key={r.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1">
+            <div key={r.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1 [overflow-wrap:anywhere]">
               <span>
                 {r.status === "ok" ? <Badge tone="emerald">ok</Badge> : r.status === "error" ? <Badge tone="rose">error</Badge> : <Badge>…</Badge>}{" "}
                 {r.storeId ?? "—"} · {r.kind} · {r.count}
@@ -133,7 +134,7 @@ export default async function SettingsPage() {
       <Card title="Webhooks recibidos" id="webhooks">
         <div className="space-y-1 text-sm">
           {hooks.map((h) => (
-            <div key={h.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1">
+            <div key={h.id} className="flex flex-wrap justify-between gap-2 border-b border-zinc-900 py-1 [overflow-wrap:anywhere]">
               <span>{h.status === "ok" ? <Badge tone="emerald">ok</Badge> : <Badge tone="rose">{h.status}</Badge>} {h.storeId ?? "—"} · {h.topic}</span>
               <span className="text-xs text-zinc-500">{fmt(h.receivedAt)}</span>
               {h.error && <span className="w-full text-xs text-zinc-300">{h.error}</span>}
@@ -142,6 +143,11 @@ export default async function SettingsPage() {
           {hooks.length === 0 && <p className="text-zinc-500">Aún no ha llegado ningún webhook.</p>}
         </div>
       </Card>
+
+      {/* En escritorio "Salir" está en la barra lateral. */}
+      <form action={logout} className="lg:hidden">
+        <button className="btn w-full">Cerrar sesión</button>
+      </form>
     </div>
   );
 }

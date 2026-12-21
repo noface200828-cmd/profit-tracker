@@ -35,12 +35,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </button>
         </form>
       </aside>
-      <main className="min-w-0 flex-1 px-3 pb-24 pt-3 sm:px-6 lg:pb-10 lg:pt-6">
-        <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
-          <Link href="/" className="flex items-center gap-2 text-base font-semibold tracking-tight"><Moon value={0.25} size={18} /> Profit Tracker</Link>
-          <div className="flex items-center gap-1">
-            {sync("py-1")}
-            <Link href="/ajustes" aria-label="Ajustes" className="p-2 text-zinc-400 hover:text-white"><Settings className="h-5 w-5" /></Link>
+      <main className="page-pad min-w-0 flex-1">
+        <div className="mb-1 flex min-h-11 items-center justify-between gap-2 lg:hidden">
+          <Link href="/" className="flex min-h-11 items-center gap-2 whitespace-nowrap text-base font-semibold tracking-tight"><Moon value={0.25} size={18} /> Profit Tracker</Link>
+          <div className="-mr-2.5 flex items-center">
+            {sync("min-h-11 px-1")}
+            <Link href="/ajustes" aria-label="Ajustes" className="flex h-11 w-11 items-center justify-center text-zinc-400 hover:text-white"><Settings className="h-5 w-5" /></Link>
           </div>
         </div>
         {children}

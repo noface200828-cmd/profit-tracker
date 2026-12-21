@@ -54,6 +54,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
     if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
     return asc ? x - y : y - x;
   });
+  // En el móvil solo caben dos o tres columnas: la que ordena va la primera, junto al nombre.
+  const cols = [{ c: sort, className: "sm:hidden" }, ...COLUMNS.map((c) => ({ c, className: c.id === sort.id ? "max-sm:hidden" : "" }))];
   const state = { ...(table && { vista: "tabla" }), ...(sp(q.orden) && { orden: sort.id }), ...(asc && { dir: "asc" }) };
 
   return (
@@ -92,18 +94,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
       ) : products.length === 0 ? (
         <Empty>{tab.status === "active" ? "No hay productos corriendo ahora mismo." : "Todavía no has matado ningún producto."}</Empty>
       ) : table ? (
-        <div className="card overflow-x-auto">
+        <div className="sheet">
           <table className="w-full text-sm">
             <thead className="text-xs text-zinc-500">
               <tr className="border-b border-zinc-800">
-                <th className="sticky left-0 z-10 bg-[#0b0b0b] px-3 py-3 text-left font-medium">Producto</th>
-                {COLUMNS.map((c) => {
+                <th className="sheet-key px-3 py-3 text-left font-medium">Producto</th>
+                {cols.map(({ c, className }) => {
                   const on = c.id === sort.id;
                   return (
-                    <th key={c.id} className="whitespace-nowrap px-3 py-3 text-right font-medium" aria-sort={on ? (asc ? "ascending" : "descending") : undefined}>
+                    <th key={c.id + className} className={clsx("whitespace-nowrap px-3 py-3 text-right font-medium", className)} aria-sort={on ? (asc ? "ascending" : "descending") : undefined}>
                       <Link
                         href={`/productos?${keepParams(q, { tab: tab.id, vista: "tabla", orden: c.id, ...(on && !asc && { dir: "asc" }) })}`}
-                        className={clsx("hover:text-white", on && "font-semibold text-white")}
+                        className={clsx("hover:text-white max-lg:-my-3 max-lg:inline-flex max-lg:min-h-11 max-lg:items-center", on && "font-semibold text-white")}
                         scroll={false}
                       >
                         {c.label}{on ? (asc ? " ↑" : " ↓") : ""}
@@ -116,8 +118,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             <tbody>
               {sorted.map((p) => (
                 <tr key={p.id} className="border-b border-zinc-900 last:border-0 hover:bg-white/[0.02]">
-                  <td className="sticky left-0 z-10 bg-[#0b0b0b] px-3 py-2">
-                    <Link href={`/productos/detalle?${keepParams(q, { id: p.id })}`} className="flex w-40 items-center gap-3 hover:underline sm:w-64">
+                  <td className="sheet-key px-3 py-2">
+                    <Link href={`/productos/detalle?${keepParams(q, { id: p.id })}`} className="flex min-h-11 w-40 items-center gap-3 hover:underline sm:w-64">
                       <ProductImage src={p.imageUrl} alt="" small className="hidden w-10 shrink-0 rounded-lg sm:block" />
                       <span className="min-w-0">
                         <span className="line-clamp-2 leading-snug text-white">{p.title}</span>
@@ -125,11 +127,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                       </span>
                     </Link>
                   </td>
-                  {COLUMNS.map((c) => {
+                  {cols.map(({ c, className }) => {
                     const v = c.value(p, f.view);
                     const strong = c.id === "beneficio";
                     return (
-                      <td key={c.id} className={clsx("whitespace-nowrap px-3 py-2 text-right", strong ? "font-semibold text-white" : "text-zinc-400")}>
+                      <td key={c.id + className} className={clsx("whitespace-nowrap px-3 py-2 text-right", className, strong ? "font-semibold text-white" : "text-zinc-400")}>
                         {c.money ? <Money value={v} /> : <span className="num">{c.pct ? pct(v) : num(v)}</span>}
                       </td>
                     );

@@ -23,6 +23,12 @@ export function todayMadrid(): string {
   return formatInTimeZone(new Date(), TZ, "yyyy-MM-dd");
 }
 
+/** Minuto del día (0–1439) en Madrid. */
+export function minuteMadrid(d: Date = new Date()): number {
+  const [h, m] = formatInTimeZone(d, TZ, "HH:mm").split(":").map(Number);
+  return h * 60 + m;
+}
+
 export const isDay = (s: string | undefined | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /** Rango (yyyy-mm-dd, ambos incluidos) de un preset fijo, relativo a `today`. Sin dependencias de zona: sirve en cliente. */

@@ -52,7 +52,7 @@ export function Moon({ value, size, className, label, from }: { value: number; s
     >
       <circle r="50" fill="#161618" stroke="#2c2c30" strokeWidth={size < 40 ? 3 : 1} />
       {p > 0.004 && <path d={litPath(p, 50)} fill="#fff" />}
-      {size >= 90 && p > 0.004 && (
+      {size >= 70 && p > 0.004 && (
         <>
           <clipPath id={clip}><path d={litPath(p, 50)} /></clipPath>
           <g clipPath={`url(#${clip})`} fill="#e2e2e6">

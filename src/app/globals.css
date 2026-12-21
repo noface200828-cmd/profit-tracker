@@ -15,6 +15,37 @@
 body {
   @apply bg-black text-white antialiased;
   font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Márgenes de página que respetan la muesca y la barra de inicio del iPhone (--nav-h: barra inferior) */
+:root {
+  --nav-h: calc(4rem + env(safe-area-inset-bottom));
+}
+.page-pad {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: calc(var(--nav-h) + 1.5rem);
+}
+/* Hasta el borde de la pantalla en móvil */
+@media (width < 40rem) {
+  .bleed {
+    margin-left: calc(-1 * max(1rem, env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(1rem, env(safe-area-inset-right)));
+  }
+}
+@media (width >= 40rem) {
+  .page-pad {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+@media (width >= 64rem) {
+  .page-pad {
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+  }
 }
 
 :focus-visible {
@@ -30,14 +61,52 @@ body {
   @apply rounded-2xl border border-zinc-900 bg-[#0b0b0b];
 }
 
+/* Tabla ancha: se desliza a lo ancho con la primera columna fija. En el móvil va a sangre, sin tarjeta */
+.sheet {
+  @apply overflow-x-auto rounded-2xl border border-zinc-900 bg-[#0b0b0b];
+}
+.sheet-key {
+  @apply sticky left-0 z-10 bg-[#0b0b0b];
+}
+@media (width < 40rem) {
+  .sheet {
+    @apply rounded-none border-x-0 bg-black;
+    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left))) calc(-1 * max(1rem, env(safe-area-inset-right)));
+  }
+  .sheet-key {
+    @apply border-r border-zinc-900 bg-black pl-4;
+  }
+}
+
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm font-medium text-white transition hover:border-zinc-600 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm font-medium text-white transition hover:border-zinc-600 disabled:opacity-50 max-lg:min-h-11;
 }
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50 max-lg:min-h-11;
 }
 .input {
-  @apply w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white;
+  @apply w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white max-md:min-h-11 max-md:text-base;
+  /* 16 px en móvil: con menos, iOS hace zoom al tocar el campo */
+}
+@media (width < 48rem) {
+  /* iOS da a los campos de fecha un ancho mínimo que se sale de la rejilla */
+  .input[type="date"] {
+    @apply min-w-0 appearance-none;
+  }
+}
+/* Casillas y radios con zona de toque cómoda: la etiqueta entera es pulsable */
+.check {
+  @apply flex cursor-pointer items-center gap-2 max-lg:min-h-11;
+}
+.check input {
+  @apply h-5 w-5 shrink-0 accent-white lg:h-3.5 lg:w-3.5;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+/* Enlace de "volver": en la app instalada no hay botón atrás del navegador */
+.back-link {
+  @apply inline-flex items-center text-sm text-zinc-400 hover:text-white max-lg:min-h-11 max-lg:pr-4;
 }
 .label {
   @apply mb-1 block text-xs font-medium text-zinc-400;
@@ -48,8 +117,62 @@ body {
   @apply flex rounded-xl border border-zinc-800 bg-black p-0.5 text-sm;
 }
 .seg-btn {
-  @apply rounded-lg px-3 py-1.5 text-zinc-400 transition hover:text-white;
+  @apply rounded-lg px-3 py-1.5 text-zinc-400 transition hover:text-white max-lg:flex max-lg:min-h-10 max-lg:items-center max-lg:justify-center;
 }
 .seg-btn-on {
-  @apply rounded-lg bg-white px-3 py-1.5 font-semibold text-black;
+  @apply rounded-lg bg-white px-3 py-1.5 font-semibold text-black max-lg:flex max-lg:min-h-10 max-lg:items-center max-lg:justify-center;
+}
+
+/* ---------- Cielo ----------
+   Dentro de la app cada estrella es un pedido; las decorativas solo existen en el login.
+   Solo se animan opacity y transform. */
+.sky-stem {
+  @apply absolute w-px -translate-x-1/2;
+  animation: fade-in 0.7s 0.2s ease-out backwards;
+}
+.sky-star {
+  @apply absolute flex h-0 w-0 items-center justify-center;
+  animation: star-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+.sky-star > svg {
+  flex-shrink: 0;
+}
+.sky-halo {
+  @apply absolute h-14 w-14 rounded-full;
+  background: radial-gradient(closest-side, color-mix(in srgb, currentColor 42%, transparent), transparent);
+  animation: halo 3.2s ease-in-out infinite;
+}
+/* Mientras se celebra un objetivo, el cielo espera: las estrellas salen al cerrar */
+body:has(dialog[open]) :is(.sky-star, .sky-stem, .sky-halo) {
+  animation-play-state: paused;
+}
+@keyframes star-in {
+  from { opacity: 0; transform: scale(0.2); }
+}
+@keyframes halo {
+  50% { opacity: 0.55; transform: scale(0.86); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+.night-layer-1 {
+  animation: twinkle 5s ease-in-out infinite;
+}
+.night-layer-2 {
+  animation: twinkle 7s 1.5s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

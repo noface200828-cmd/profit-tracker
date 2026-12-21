@@ -244,17 +244,17 @@ export function CostEditor({
           </label>
           <input type="date" className="input py-1.5" value={effective} onChange={(e) => setEffective(e.target.value)} />
         </div>
-        <label className="flex items-center gap-2 pb-2 text-sm text-zinc-300">
-          <input type="checkbox" className="accent-white" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
+        <label className="check text-sm text-zinc-300 lg:pb-2">
+          <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
           Solo sin coste ({missingCount})
         </label>
         {hiddenCount > 0 && (
-          <label className="flex items-center gap-2 pb-2 text-sm text-zinc-300">
-            <input type="checkbox" className="accent-white" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+          <label className="check text-sm text-zinc-300 lg:pb-2">
+            <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
             Ver ocultos ({hiddenCount})
           </label>
         )}
-        <div className="flex gap-2 sm:ml-auto">
+        <div className="flex gap-2 max-sm:*:flex-1 sm:ml-auto">
           <a href="/api/costes/csv" className="btn" title="Descargar todos los costes en una hoja (CSV)"><Download className="h-4 w-4" /> Exportar</a>
           <button className="btn-primary" onClick={save} disabled={saving || dirty.size === 0}>
             {saving ? "Guardando…" : dirty.size ? `Guardar cambios (${dirty.size})` : "Guardar"}
@@ -361,7 +361,7 @@ export function CostEditor({
                       </div>
                     ))}
                   </div>
-                  <button className="mt-2 text-xs text-zinc-500 hover:text-white" onClick={() => copyShipping(r)}>
+                  <button className="mt-1 min-h-11 text-left text-xs text-zinc-400 hover:text-white" onClick={() => copyShipping(r)}>
                     Copiar estos envíos a las demás del mismo proveedor ↓
                   </button>
                 </div>
@@ -375,8 +375,8 @@ export function CostEditor({
       </div>
 
       {dirty.size > 0 && (
-        <div className="sticky bottom-20 z-10 flex justify-end lg:bottom-4">
-          <button className="btn-primary shadow-lg shadow-black" onClick={save} disabled={saving}>
+        <div className="sticky bottom-[calc(var(--nav-h)+0.75rem)] z-10 flex justify-end lg:bottom-4">
+          <button className="btn-primary shadow-lg shadow-black max-sm:w-full" onClick={save} disabled={saving}>
             {saving ? "Guardando…" : `Guardar cambios (${dirty.size})`}
           </button>
         </div>
@@ -387,7 +387,7 @@ export function CostEditor({
           <Upload className="mr-1 inline h-4 w-4" /> Importar desde una hoja (CSV)
           <span className="block text-xs text-zinc-500">Usa el mismo formato que «Exportar». Se reconoce cada variante por su id o SKU. Vale coma o punto decimal.</span>
         </div>
-        <input type="file" name="file" accept=".csv,text/csv" className="text-sm text-zinc-400 file:mr-2 file:rounded-lg file:border file:border-zinc-800 file:bg-black file:px-3 file:py-1.5 file:text-white" />
+        <input type="file" name="file" accept=".csv,text/csv" className="max-w-full text-sm text-zinc-400 max-sm:py-1 file:mr-2 file:rounded-lg file:border file:border-zinc-800 file:bg-black file:px-3 file:py-1.5 file:text-white" />
         <button className="btn sm:ml-auto" disabled={importing}>{importing ? "Importando…" : "Importar"}</button>
         {imp && (
           <p className={clsx("whitespace-pre-line text-sm", imp.ok ? "text-white" : "text-red-400")}>
