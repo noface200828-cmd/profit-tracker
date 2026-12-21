@@ -10,7 +10,7 @@ Cada persona tiene **su propia copia**: su base de datos, sus credenciales y su 
 
 1. **Copia el repo.** Haz un *fork* en GitHub (o "Use this template") a tu cuenta.
 2. **Base de datos.** Crea un proyecto gratis en [Supabase](https://supabase.com) (región Frankfurt). Project Settings → Database → Connection string → **Transaction pooler** → cópiala con tu contraseña. Esa es tu `DATABASE_URL`.
-3. **Contraseña de la app.** Con Node instalado: `npm install && npm run hash-password -- "tu-contraseña"` → eso es `APP_PASSWORD_HASH`. Genera también `SESSION_SECRET` y `CRON_SECRET` (`openssl rand -base64 48`, uno para cada uno).
+3. **Contraseña de la app.** En Mac, con `.env.local` relleno, `npm install && npm run claves` te pide la contraseña y copia todas las variables para pegarlas de una vez en Vercel. A mano, con Node instalado: `npm install && npm run hash-password -- "tu-contraseña"` → eso es `APP_PASSWORD_HASH`. Genera también `SESSION_SECRET` y `CRON_SECRET` (`openssl rand -base64 48`, uno para cada uno).
 4. **Despliega.** En [Vercel](https://vercel.com) → Add New → Project → importa tu fork (o usa el botón *Deploy* de arriba si el repo es público). Añade las variables:
    - `STORES` = tus tiendas, p. ej. `MITIENDA:Mi Tienda` (la clave en mayúsculas, sin espacios)
    - `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET`
@@ -32,7 +32,7 @@ Ningún dato, token ni contraseña está en el repo: todo va en variables de ent
 | UI | `src/app/(app)/` | Next.js 16 (App Router) + Tailwind, modo oscuro, pensado para móvil. |
 | Objetivos | `src/lib/calc/goals.ts`, `src/app/(app)/objetivos/` | Metas de día, semana y mes propuestas con tu ritmo real, rachas, niveles, misiones, logros y bote de premios. No guarda puntuaciones: todo se deduce de los pedidos. |
 | Informe | `src/app/(app)/informe/`, `src/app/api/informe/csv/` | Cuenta de resultados por días, semanas o meses, y descarga en CSV. |
-| Login | `src/proxy.ts`, `src/lib/auth/` | Un solo usuario: contraseña (hash bcrypt) + cookie firmada (JWT). Todo es privado salvo webhooks (HMAC) y cron (secreto). |
+| Login | `src/proxy.ts`, `src/lib/auth/` | Un solo usuario: contraseña (hash bcrypt) + cookie firmada (JWT), con un máximo de 10 intentos por conexión cada cuarto de hora. Todo es privado salvo webhooks (HMAC) y cron (secreto). |
 
 ### Cómo se calcula (por pedido)
 
@@ -91,7 +91,7 @@ Mira `.env.example`. Resumen:
 
 | Variable | Para qué |
 |---|---|
-| `APP_PASSWORD_HASH` | Hash bcrypt de tu contraseña (producción). En local vale `APP_PASSWORD` en claro. |
+| `APP_PASSWORD_HASH` | Hash bcrypt de tu contraseña (producción), tal cual o en base64. En local vale `APP_PASSWORD` en claro. |
 | `SESSION_SECRET` | ≥ 32 caracteres aleatorios (`openssl rand -base64 48`). |
 | `DATABASE_URL` | Cadena de Supabase (*Transaction pooler*, puerto 6543). Obligatoria en Vercel. |
 | `SHOPIFY_<TIENDA>_SHOP` / `_CLIENT_ID` / `_CLIENT_SECRET` | Credenciales de cada tienda (`<TIENDA>` = la clave que pusiste en `STORES`). |
@@ -142,7 +142,9 @@ Desde enero de 2026 ya no se pueden crear *custom apps* en el admin de Shopify. 
 2. **Vercel** → Add New → Project → importa el repo `profit-tracker`.
 3. Variables de entorno: `STORES`, `DATABASE_URL`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `CRON_SECRET` y las de Shopify/Printify.
 4. Deploy. Las migraciones y las tiendas de `STORES` se crean solas al primer arranque (`AUTO_MIGRATE=false` para desactivar las migraciones).
-5. Entra, ve a **Ajustes** y conecta tiendas. Si quieres ver la demo primero: *Cargar datos de ejemplo* (y luego *Borrar*).
+5. Si ya la usabas en local, pasa tus datos con la app cerrada (el destino tiene que estar vacío; tu copia solo se lee):
+   `cp -R .data/pglite /tmp/pt-copia && PGLITE_DIR=/tmp/pt-copia DATABASE_URL=… npm run db:copy`
+6. Entra, ve a **Ajustes** y conecta tiendas. Si quieres ver la demo primero: *Cargar datos de ejemplo* (y luego *Borrar*).
 
 ## Datos de ejemplo
 

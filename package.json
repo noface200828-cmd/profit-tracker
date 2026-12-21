@@ -12,7 +12,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "hash-password": "tsx scripts/hash-password.ts"
+    "hash-password": "tsx scripts/hash-password.ts",
+    "claves": "tsx scripts/claves.ts",
+    "db:copy": "tsx scripts/copy-data.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

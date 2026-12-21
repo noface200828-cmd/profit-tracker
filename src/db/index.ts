@@ -18,7 +18,9 @@ async function create(): Promise<DB> {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const postgres = (await import("postgres")).default;
     // prepare:false es necesario con el pooler de Supabase (modo transacción).
-    const client = postgres(url, { prepare: false, max: 5 });
+    // Fuera de tu ordenador, siempre cifrado: el pooler de Supabase también acepta conexiones sin cifrar.
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+    const client = postgres(url, { prepare: false, max: 3, max_pipeline: 1, onnotice: () => {}, ...(local ? {} : { ssl: "require" as const }) });
     const db = drizzle(client, { schema }) as unknown as DB;
     if (process.env.AUTO_MIGRATE !== "false") {
       const { migrate } = await import("drizzle-orm/postgres-js/migrator");
