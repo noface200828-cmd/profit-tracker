@@ -19,9 +19,11 @@ const print = async (db: Sql, t: string) =>
 
 export async function copyData(from: Sql, to: Sql): Promise<Record<string, number>> {
   await from.query("set timezone to 'UTC'");
+  await from.query("set extra_float_digits to 1");
   await to.query("begin");
   try {
     await to.query("set local timezone to 'UTC'");
+    await to.query("set local extra_float_digits to 1"); // el pooler de Supabase redondea al escribir los decimales
     for (const t of ["orders", "variant_costs", "expenses"]) {
       if ((await print(to, t)).n) throw new Error(`El destino ya tiene datos en ${t}. No se toca.`);
     }
