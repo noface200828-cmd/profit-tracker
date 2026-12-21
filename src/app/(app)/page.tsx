@@ -1,12 +1,14 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
-import { DailyChart, WaterfallChart } from "@/components/charts";
-import { Card, DualProfit, Kpi, PageHeader } from "@/components/ui";
-import { diffDays, groupDaily, type GroupRow, type PeriodUnit } from "@/lib/calc";
-import { countryName, dayEs, eur, flag, num, pct } from "@/lib/format";
+import { DailyChart } from "@/components/charts";
+import { Moon } from "@/components/moon";
+import { Card, Delta, PageHeader } from "@/components/ui";
+import { diffDays, groupDaily, type GroupRow, type PeriodUnit, type WaterfallStep } from "@/lib/calc";
+import { countryName, dayEs, eur, eurShort, flag, num, pct } from "@/lib/format";
 import { filterParams, readFilters, type SearchParams } from "@/lib/range";
 import { getDashboard, getStores } from "@/lib/server/data";
+import { getGoals, type GoalsView } from "@/lib/server/goals";
 import { credsFor } from "@/lib/shopify/client";
 
 const CHART_TITLE: Record<PeriodUnit, string> = { day: "por día", week: "por semana", month: "por mes" };
@@ -14,7 +16,7 @@ const CHART_TITLE: Record<PeriodUnit, string> = { day: "por día", week: "por se
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   const stores = await getStores();
   const f = await readFilters(searchParams, stores.map((s) => s.id));
-  const { current, previous, clippedBy, from, to } = await getDashboard(f.from, f.to, f.selected);
+  const [{ current, previous, clippedBy, from, to }, goals] = await Promise.all([getDashboard(f.from, f.to, f.selected), getGoals()]);
   const t = current.totals;
   const p = previous?.totals;
   const view = f.view;
@@ -54,84 +56,137 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
 
   const con = view === "con";
   const profit = con ? t.profitAfterVat : t.profitBeforeVat;
-  const profitShare = t.grossSales > 0 ? profit / t.grossSales : null;
-  const share = (v: number) => (t.netCollected > 0 ? `${pct(v / t.netCollected)} de lo cobrado` : undefined);
+  const other = con ? t.profitBeforeVat : t.profitAfterVat;
   const days = diffDays(from, to) + 1;
   const unit: PeriodUnit = days <= 45 ? "day" : days <= 200 ? "week" : "month";
-  const costsTotal = con ? t.totalCosts : t.totalCosts - t.vat;
-  const costsPrev = p && (con ? p.totalCosts : p.totalCosts - p.vat);
 
   return (
     <div className="space-y-4">
       {header}
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-6">
-        <DualProfit
-          label="Beneficio neto"
-          after={t.profitAfterVat}
-          before={t.profitBeforeVat}
-          prevAfter={p?.profitAfterVat}
-          prevBefore={p?.profitBeforeVat}
-          view={view}
-          note={
-            t.incompleteOrders > 0 && (
-              <Link href="/costes?filtro=sin-coste" className="underline decoration-zinc-600 underline-offset-2 hover:text-white">
-                El real es menor: falta el coste de un producto en {t.incompleteOrders} pedido{t.incompleteOrders === 1 ? "" : "s"}
-              </Link>
-            )
-          }
-        />
-        <Kpi label="Ventas" value={t.netCollected} prev={p?.netCollected} hint="cobrado, con descuentos y reembolsos ya quitados" />
-        <Kpi label="Margen neto" value={con ? t.marginAfterVat : t.marginBeforeVat} format={pct} hint={con ? "beneficio sobre ventas sin IVA" : "beneficio sobre ventas"} />
-        <Kpi label="Pedidos" value={t.orders} prev={p?.orders} format={(n) => num(n)} hint={`${num(t.units)} unidades · ver lista`} href={`/pedidos?${keep}`} />
-        <Kpi label="Ticket medio" value={t.aov} prev={p?.aov} hint="cobrado por pedido" />
+      <section className="flex flex-col gap-8 pb-2 pt-2 lg:flex-row lg:items-center lg:justify-between lg:pt-6">
+        <div>
+          <div className="text-sm text-zinc-400">Beneficio neto, {con ? "IVA descontado" : "sin restar IVA"}</div>
+          <div className={clsx("num mt-1 text-[clamp(2.75rem,11vw,5.5rem)] font-semibold leading-none tracking-[-0.045em]", profit < 0 && "text-red-400")}>{eur(profit)}</div>
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-zinc-400">
+            {p && <span className="flex items-baseline gap-1.5"><Delta cur={profit} prev={con ? p.profitAfterVat : p.profitBeforeVat} danger={profit < 0} /> que el periodo anterior</span>}
+            <span>
+              {con ? "Sin restar IVA" : "Con IVA descontado"}{" "}
+              <span className={clsx("num text-lg font-semibold", other < 0 ? "text-red-400" : "text-zinc-200")}>{eur(other)}</span>
+            </span>
+          </div>
+          {t.incompleteOrders > 0 && (
+            <Link href="/costes?filtro=sin-coste" className="mt-3 inline-block text-xs text-zinc-400 underline decoration-zinc-600 underline-offset-4 hover:text-white">
+              El real es menor: falta el coste de un producto en {t.incompleteOrders} pedido{t.incompleteOrders === 1 ? "" : "s"}
+            </Link>
+          )}
+        </div>
+        {goals && <TodayGoal goals={goals} />}
+      </section>
 
-        <Kpi label="IVA a liquidar" value={t.vat} prev={p?.vat} invert hint={share(t.vat)} />
-        <Kpi label="Coste de producto" value={t.cogsProduct} prev={p?.cogsProduct} invert hint={share(t.cogsProduct)} />
-        <Kpi label="Envío del proveedor" value={t.cogsShipping} prev={p?.cogsShipping} invert hint={share(t.cogsShipping)} />
-        <Kpi label="Comisiones de pago" value={t.gatewayFees + t.shopifyFees} prev={p && p.gatewayFees + p.shopifyFees} invert hint={share(t.gatewayFees + t.shopifyFees)} />
-        <Kpi label="Gastos fijos" value={t.fixedCosts} prev={p?.fixedCosts} invert hint={share(t.fixedCosts)} href="/gastos" />
-        <Kpi label={con ? "Total costes e IVA" : "Total costes (sin IVA)"} value={costsTotal} prev={costsPrev} invert hint={share(costsTotal)} />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-zinc-900 py-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0 lg:divide-x lg:divide-zinc-900 lg:[&>*:not(:first-child)]:pl-6">
+        <Stat label="Ventas" value={eur(t.netCollected)} delta={p && <Delta cur={t.netCollected} prev={p.netCollected} />} />
+        <Stat label="Pedidos" value={num(t.orders)} delta={p && <Delta cur={t.orders} prev={p.orders} />} hint={`${num(t.units)} unidades`} href={`/pedidos?${keep}`} />
+        <Stat label="Ticket medio" value={eur(t.aov)} delta={p && t.aov != null && p.aov != null && <Delta cur={t.aov} prev={p.aov} />} />
+        <Stat label="Margen" value={pct(con ? t.marginAfterVat : t.marginBeforeVat)} hint={con ? "sobre ventas sin IVA" : "sobre ventas"} />
+        <Stat label="IVA acumulado" value={eur(t.vat)} hint="apartado para Hacienda" />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-5">
-        {days > 1 && (
-          <Card
-            title={`Ingresos, costes y beneficio ${CHART_TITLE[unit]}`}
-            className="lg:col-span-3"
-            action={clippedBy && <span className="text-xs text-zinc-500">desde el {dayEs(clippedBy)}</span>}
-          >
-            <DailyChart data={groupDaily(current.daily, unit)} view={view} />
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-400" /> Ingresos</span>
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-700" /> Costes{con ? " (con IVA)" : ""}</span>
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-white" /> Beneficio</span>
-            </div>
-          </Card>
-        )}
-        <Card title={`De ventas a beneficio (${con ? "IVA descontado" : "sin restar IVA"})`} className={days > 1 ? "lg:col-span-2" : "lg:col-span-5"}>
-          <WaterfallChart steps={con ? current.waterfall.afterVat : current.waterfall.beforeVat} />
-          <p className="mt-2 border-t border-zinc-900 pt-3 text-sm text-zinc-400">
-            Beneficio neto:{" "}
-            <span className={clsx("num font-semibold", profit < 0 ? "text-red-400" : "text-white")}>{pct(profitShare)}</span> de las ventas brutas
-          </p>
+      {days > 1 && (
+        <Card
+          title={`Ingresos, costes y beneficio ${CHART_TITLE[unit]}`}
+          action={clippedBy && <span className="text-xs text-zinc-500">desde el {dayEs(clippedBy)}</span>}
+        >
+          <DailyChart data={groupDaily(current.daily, unit)} view={view} />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-400" /> Ingresos</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-700" /> Costes{con ? " (con IVA)" : ""}</span>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-white" /> Beneficio</span>
+          </div>
         </Card>
-      </div>
+      )}
 
       <div className="grid items-start gap-3 lg:grid-cols-2">
-        <Card title="Por tienda" action={<span className="text-xs text-zinc-500">gastos fijos incluidos</span>}>
-          <GroupTable rows={current.byStore} view={view} head="Tienda" name={(r) => r.label} />
+        <Card title="Dónde se va cada euro">
+          <Waterfall steps={con ? current.waterfall.afterVat : current.waterfall.beforeVat} />
         </Card>
-        <Card title="Por país" action={<span className="text-xs text-zinc-500">antes de gastos fijos</span>}>
-          <GroupTable rows={current.byCountry} view={view} head="País" name={(r) => `${flag(r.key)} ${countryName(r.key)}`} />
-        </Card>
+        <div className="space-y-3">
+          <Card title="Por tienda" action={<span className="text-xs text-zinc-500">gastos fijos incluidos</span>}>
+            <GroupTable rows={current.byStore} view={view} head="Tienda" name={(r) => r.label} />
+          </Card>
+          <Card title="Por país" action={<span className="text-xs text-zinc-500">antes de gastos fijos</span>}>
+            <GroupTable rows={current.byCountry} view={view} head="País" name={(r) => `${flag(r.key)} ${countryName(r.key)}`} />
+          </Card>
+        </div>
       </div>
 
-      <Link href={`/informe?${keep}`} className="card flex items-center justify-between gap-3 p-3 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-white sm:p-4">
-        <span>Ver la cuenta de resultados completa y descargarla</span>
-        <span aria-hidden>→</span>
+      <Link href={`/informe?${keep}`} className="card block p-3 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-white sm:p-4">
+        Ver la cuenta de resultados completa y descargarla
       </Link>
     </div>
+  );
+}
+
+/** La luna de hoy: siempre con todas las tiendas, sin filtros. */
+function TodayGoal({ goals }: { goals: GoalsView }) {
+  const d = goals.days.at(-1)!;
+  if (d.goal == null) return null;
+  const { current } = goals.streak;
+  return (
+    <Link href="/objetivos" className="group flex items-center gap-5 rounded-3xl lg:pr-6">
+      <Moon value={d.profit / d.goal} size={112} />
+      <div>
+        <div className="font-semibold underline decoration-transparent underline-offset-4 transition group-hover:decoration-white">
+          {d.done ? "Meta de hoy cumplida" : <>Hoy te faltan <span className="num">{eur(d.goal - d.profit)}</span></>}
+        </div>
+        <div className="num mt-1 text-sm text-zinc-400">{eur(d.profit)} de {eurShort(d.goal)}</div>
+        {current > 0 && <div className="mt-1 text-sm text-zinc-400">Racha de {current} {current === 1 ? "día" : "días"}</div>}
+      </div>
+    </Link>
+  );
+}
+
+function Stat({ label, value, delta, hint, href }: { label: string; value: string; delta?: React.ReactNode; hint?: string; href?: string }) {
+  const body = (
+    <>
+      <div className={clsx("text-xs text-zinc-400", href && "underline decoration-zinc-700 underline-offset-4 group-hover:text-white")}>{label}</div>
+      <div className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{value}</div>
+      <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-zinc-500">{delta}{hint}</div>
+    </>
+  );
+  return href ? <Link href={href} className="group block">{body}</Link> : <div>{body}</div>;
+}
+
+/** Cascada en horizontal: cada barra empieza donde acaba la anterior. Los % son sobre las ventas brutas. */
+function Waterfall({ steps }: { steps: WaterfallStep[] }) {
+  const gross = steps[0].value;
+  const rows = steps.reduce<{ step: WaterfallStep; a: number; b: number; run: number }[]>((out, step) => {
+    const before = out.at(-1)?.run ?? 0;
+    const run = step.kind === "minus" ? before + step.value : step.value;
+    out.push({ step, run, a: step.kind === "minus" ? Math.min(before, run) : Math.min(0, run), b: step.kind === "minus" ? Math.max(before, run) : Math.max(0, run) });
+    return out;
+  }, []);
+  const min = Math.min(0, ...rows.map((r) => r.a));
+  const span = Math.max(...rows.map((r) => r.b)) - min || 1;
+  return (
+    <ul className="space-y-1">
+      {rows.map(({ step, a, b }) => {
+        const total = step.kind !== "minus";
+        return (
+          <li key={step.key} className={clsx("grid grid-cols-[1fr_auto_3.25rem] items-center gap-x-3 py-1.5 text-sm sm:grid-cols-[8.5rem_1fr_auto_3.25rem]", step.kind === "end" && "border-t border-zinc-800 pt-3 font-semibold")}>
+            <span className={total ? "text-white" : "text-zinc-400"}>{step.label}</span>
+            <span className="relative order-last col-span-3 h-2.5 sm:order-none sm:col-span-1" aria-hidden>
+              <span
+                className={clsx("absolute inset-y-0 rounded-[3px]", step.kind === "end" ? (step.value < 0 ? "bg-red-400" : "bg-white") : total ? "bg-zinc-400" : "bg-zinc-600")}
+                style={{ left: `${((a - min) / span) * 100}%`, width: `max(${b - a > 0.005 ? "2px" : "0px"}, ${((b - a) / span) * 100}%)` }}
+              />
+            </span>
+            <span className={clsx("num text-right", step.kind === "end" && step.value < 0 ? "text-red-400" : total ? "text-white" : "text-zinc-300")}>{eur(step.value)}</span>
+            <span className="num text-right text-xs text-zinc-500">{gross > 0 ? pct(Math.abs(step.value) / gross * (step.kind === "end" && step.value < 0 ? -1 : 1)) : ""}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -17,6 +17,10 @@ body {
   font-feature-settings: "tnum" 1, "cv11" 1;
 }
 
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-white;
+}
+
 /* Cifras alineadas en tablas */
 .num {
   font-variant-numeric: tabular-nums;
@@ -36,7 +40,7 @@ body {
   @apply w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white;
 }
 .label {
-  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+  @apply mb-1 block text-xs font-medium text-zinc-400;
 }
 
 /* Segmentado blanco/negro (selector de tienda, IVA, etc.) */

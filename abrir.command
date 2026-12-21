@@ -16,7 +16,7 @@ command -v node >/dev/null || falla "Falta Node.js 22 o superior: https://nodejs
 [ -f .env.local ] || falla "Falta el archivo .env.local (copia .env.example y rellénalo)."
 
 # Huella del código: si no ha cambiado desde la última vez, se salta la instalación y la compilación.
-HUELLA=$(find src public drizzle package-lock.json next.config.ts tsconfig.json -type f -print0 | sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)
+HUELLA=$(find src drizzle package-lock.json next.config.ts tsconfig.json -type f -print0 | sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)
 if [ "$(cat .next/huella 2>/dev/null)" != "$HUELLA" ]; then
   echo "Versión nueva: preparando la app (un minuto, solo la primera vez)…"
   npm install --no-audit --no-fund || falla "No se pudieron instalar las dependencias."

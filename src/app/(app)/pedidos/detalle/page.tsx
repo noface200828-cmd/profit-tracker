@@ -67,12 +67,12 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
       />
       <div className="grid grid-cols-2 gap-3">
         <div className="card border-white/80 p-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-white">Beneficio IVA descontado</div>
+          <div className="text-xs font-medium text-white">Beneficio IVA descontado</div>
           <div className={clsx("num text-2xl font-semibold", o.profitAfterVat < 0 && "text-red-400")}>{eur(o.profitAfterVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginAfterVat)} sobre ingresos sin IVA</div>
         </div>
         <div className="card p-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">Beneficio sin restar IVA</div>
+          <div className="text-xs font-medium text-zinc-400">Beneficio sin restar IVA</div>
           <div className={clsx("num text-2xl font-semibold", o.profitBeforeVat < 0 && "text-red-400")}>{eur(o.profitBeforeVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginBeforeVat)} sobre lo cobrado</div>
         </div>

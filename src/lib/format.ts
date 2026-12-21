@@ -1,7 +1,7 @@
 const eurFmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 const eur0 = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
 const pctFmt = new Intl.NumberFormat("es-ES", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const numFmt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+const numFmt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, useGrouping: "always" });
 
 export const eur = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : eurFmt.format(Math.abs(n) < 0.005 ? 0 : n)); // sin «-0,00 €»
 export const eurShort = (n: number) => eur0.format(n);

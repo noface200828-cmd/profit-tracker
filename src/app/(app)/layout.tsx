@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { BottomNav, SideNav } from "@/components/nav";
+import { Celebration } from "@/components/celebration";
+import { Moon } from "@/components/moon";
 import { SyncStatus } from "@/components/sync-status";
 import { logout } from "@/app/login/actions";
 import { getStores } from "@/lib/server/data";
+import { getGoals } from "@/lib/server/goals";
 import { refreshStatus, STALE_MS } from "@/lib/server/refresh";
 
 const renderTime = () => Date.now();
@@ -19,8 +22,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-zinc-900 bg-black p-4 lg:flex">
         <Link href="/" className="mb-6 block px-3">
-          <div className="text-base font-semibold tracking-tight">Profit Tracker</div>
-          <div className="text-xs text-zinc-500">{stores.map((s) => s.name).join(" · ")}</div>
+          <div className="flex items-center gap-2 text-base font-semibold tracking-tight"><Moon value={0.25} size={18} /> Profit Tracker</div>
+          <div className="mt-1 text-xs text-zinc-500">{stores.map((s) => s.name).join(", ")}</div>
         </Link>
         <Suspense>
           <SideNav />
@@ -34,14 +37,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="min-w-0 flex-1 px-3 pb-24 pt-3 sm:px-6 lg:pb-10 lg:pt-6">
         <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
-          <Link href="/" className="text-base font-semibold tracking-tight">Profit Tracker</Link>
-          {sync("py-1")}
+          <Link href="/" className="flex items-center gap-2 text-base font-semibold tracking-tight"><Moon value={0.25} size={18} /> Profit Tracker</Link>
+          <div className="flex items-center gap-1">
+            {sync("py-1")}
+            <Link href="/ajustes" aria-label="Ajustes" className="p-2 text-zinc-400 hover:text-white"><Settings className="h-5 w-5" /></Link>
+          </div>
         </div>
         {children}
       </main>
       <Suspense>
         <BottomNav />
       </Suspense>
+      <Suspense>
+        <News />
+      </Suspense>
     </div>
   );
+}
+
+async function News() {
+  const goals = await getGoals();
+  return goals && goals.fresh.length > 0 ? <Celebration fresh={goals.fresh} first={goals.state.seen == null} /> : null;
 }

@@ -157,7 +157,7 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
 function ProfitBox({ label, value, highlight }: { label: string; value: number | null | undefined; highlight?: boolean }) {
   return (
     <div className={clsx("card p-3 sm:p-4", highlight && "border-white/80")}>
-      <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">{label}</div>
+      <div className="text-[11px] font-medium text-zinc-400">{label}</div>
       <Money value={value} className="mt-1 block text-xl font-semibold sm:text-2xl" />
     </div>
   );

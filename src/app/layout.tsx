@@ -6,7 +6,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Profit Tracker",
+  title: { default: "Profit Tracker", template: "%s · Profit Tracker" },
+  appleWebApp: { capable: true, title: "Profit Tracker", statusBarStyle: "black" },
   description: "Beneficio neto real de tus tiendas Shopify",
   robots: { index: false, follow: false },
 };

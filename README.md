@@ -30,6 +30,7 @@ Ningún dato, token ni contraseña está en el repo: todo va en variables de ent
 | Shopify | `src/lib/shopify/` | Admin GraphQL API `2026-10`, token con *client credentials grant*, importación, webhooks con HMAC y reconciliación. |
 | Proveedores | `src/lib/suppliers/` | Interfaz común `SupplierAdapter`. Printify por API; Teemdrop y AliExpress manual + CSV. |
 | UI | `src/app/(app)/` | Next.js 16 (App Router) + Tailwind, modo oscuro, pensado para móvil. |
+| Objetivos | `src/lib/calc/goals.ts`, `src/app/(app)/objetivos/` | Metas de día, semana y mes propuestas con tu ritmo real, rachas, niveles, misiones, logros y bote de premios. No guarda puntuaciones: todo se deduce de los pedidos. |
 | Informe | `src/app/(app)/informe/`, `src/app/api/informe/csv/` | Cuenta de resultados por días, semanas o meses, y descarga en CSV. |
 | Login | `src/proxy.ts`, `src/lib/auth/` | Un solo usuario: contraseña (hash bcrypt) + cookie firmada (JWT). Todo es privado salvo webhooks (HMAC) y cron (secreto). |
 

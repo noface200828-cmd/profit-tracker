@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, FileText, Package, Receipt, Settings, Wallet } from "lucide-react";
+import { BarChart3, FileText, Moon, Package, Receipt, Settings, Wallet } from "lucide-react";
 import clsx from "clsx";
 
 export const NAV = [
   { href: "/", label: "Resumen", icon: BarChart3 },
+  { href: "/objetivos", label: "Objetivos", icon: Moon },
   { href: "/productos", label: "Productos", icon: Package },
   { href: "/informe", label: "Informe", icon: FileText },
   { href: "/costes", label: "Costes", icon: Receipt },
@@ -37,6 +38,7 @@ export function SideNav() {
           <Link
             key={href}
             href={withKeep(href)}
+            aria-current={active ? "page" : undefined}
             className={clsx(
               "flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition",
               active ? "bg-white font-semibold text-black" : "text-zinc-400 hover:text-white",
@@ -56,12 +58,14 @@ export function BottomNav() {
   const withKeep = useKeep();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {/* En el móvil, Ajustes va arriba a la derecha. */}
+      {NAV.filter((n) => n.href !== "/ajustes").map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link
             key={href}
             href={withKeep(href)}
+            aria-current={active ? "page" : undefined}
             className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-white" : "text-zinc-500")}
           >
             <Icon className="h-5 w-5" />
