@@ -5,8 +5,8 @@ import { DailyChart, WaterfallChart } from "@/components/charts";
 import { Card, DualProfit, Kpi, PageHeader } from "@/components/ui";
 import { TodayHero } from "@/components/today-hero";
 import { countryName, eur, flag, num, pct } from "@/lib/format";
-import { nowTimeMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
-import { getDashboard, getStores } from "@/lib/server/data";
+import { minuteMadrid, nowTimeMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
+import { getDashboard, getOrderTimes, getStores } from "@/lib/server/data";
 import { credsFor } from "@/lib/shopify/client";
 
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
@@ -17,6 +17,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
     getDashboard(f.from, f.to, f.selected),
     getDashboard(today, today, f.selected),
   ]);
+  const times = await getOrderTimes(day.orders.map((o) => o.orderId));
+  const names = Object.fromEntries(stores.map((s) => [s.id, s.name]));
+  const todayOrders = day.orders.map((o) => ({
+    id: o.orderId,
+    name: o.name,
+    storeName: names[o.storeId] ?? o.storeId,
+    minute: minuteMadrid(times.get(o.orderId)),
+    profit: o.profitAfterVat,
+    collected: o.netCollected,
+    incomplete: o.incomplete,
+  }));
   const t = current.totals;
   const p = previous.totals;
   const view = f.view;
@@ -27,6 +38,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       <TodayHero
         today={day.current.totals}
         yesterday={day.previous.totals}
+        orders={todayOrders}
+        now={minuteMadrid()}
         updatedAt={nowTimeMadrid()}
         store={stores.find((s) => s.id === f.store) ?? null}
       />

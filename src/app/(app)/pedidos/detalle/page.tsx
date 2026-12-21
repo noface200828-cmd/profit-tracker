@@ -42,19 +42,19 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
         subtitle={`${store?.name} · ${o.day} · ${countryName(o.country)} · IVA ${pct(o.vatRate)} ${o.taxesIncluded ? "incluido" : "añadido"} · ${row.financialStatus ?? ""} ${row.fulfillmentStatus ?? ""}`}
       />
       <div className="grid grid-cols-2 gap-3">
-        <div className="card p-4 ring-1 ring-emerald-500/30">
-          <div className="text-xs font-medium uppercase tracking-wide text-emerald-400">Beneficio IVA descontado</div>
-          <div className={clsx("num text-2xl font-semibold", o.profitAfterVat < 0 && "text-rose-400")}>{eur(o.profitAfterVat)}</div>
+        <div className="card border-zinc-600 p-4">
+          <div className="text-xs font-medium text-zinc-200">Beneficio IVA descontado</div>
+          <div className={clsx("num text-2xl font-semibold", o.profitAfterVat < 0 && "text-red-400")}>{eur(o.profitAfterVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginAfterVat)} sobre ingresos sin IVA</div>
         </div>
-        <div className="card p-4 ring-1 ring-sky-400/30">
-          <div className="text-xs font-medium uppercase tracking-wide text-sky-400">Beneficio sin restar IVA</div>
-          <div className={clsx("num text-2xl font-semibold", o.profitBeforeVat < 0 && "text-rose-400")}>{eur(o.profitBeforeVat)}</div>
+        <div className="card p-4">
+          <div className="text-xs font-medium text-zinc-400">Beneficio sin restar IVA</div>
+          <div className={clsx("num text-2xl font-semibold", o.profitBeforeVat < 0 && "text-red-400")}>{eur(o.profitBeforeVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginBeforeVat)} sobre lo cobrado</div>
         </div>
       </div>
       {o.incomplete && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+        <div className="rounded-xl border border-zinc-500 p-3 text-sm text-zinc-200">
           Beneficio estimado: falta el coste de {o.missingCostVariants.length} variante(s). <Link href="/costes?filtro=sin-coste" className="underline">Rellenar costes</Link>
         </div>
       )}
@@ -68,13 +68,13 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
               <span className="num">{eur(v)}</span>
             </div>
           ))}
-          <div className="flex justify-between py-1.5 font-semibold text-sky-300">
+          <div className="flex justify-between py-1.5 font-semibold text-zinc-300">
             <span>= Beneficio sin restar IVA</span><span className="num">{eur(o.profitBeforeVat)}</span>
           </div>
           <div className="flex justify-between border-b border-zinc-800/60 py-1.5 text-zinc-400">
             <span>− IVA a liquidar ({countryName(o.country)}, {pct(o.vatRate)})</span><span className="num">{eur(-o.vat)}</span>
           </div>
-          <div className="flex justify-between py-1.5 font-semibold text-emerald-300">
+          <div className="flex justify-between py-1.5 font-semibold text-white">
             <span>= Beneficio con IVA descontado</span><span className="num">{eur(o.profitAfterVat)}</span>
           </div>
         </div>
@@ -101,8 +101,8 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
                 <th className="text-right font-medium">Precio</th>
                 <th className="text-right font-medium">Desc.</th>
                 <th className="text-right font-medium">COGS</th>
-                <th className="text-right font-medium text-emerald-400">IVA desc.</th>
-                <th className="text-right font-medium text-sky-400">Sin IVA</th>
+                <th className="text-right font-medium text-white">IVA desc.</th>
+                <th className="text-right font-medium text-zinc-400">Sin IVA</th>
               </tr>
             </thead>
             <tbody>

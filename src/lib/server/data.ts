@@ -95,6 +95,14 @@ export async function getOrderProfits(fromReq: string, to: string, storeIds?: st
     .filter((p) => p.day >= from && p.day <= to);
 }
 
+/** Hora de entrada de cada pedido (el motor de cálculo solo devuelve el día). */
+export async function getOrderTimes(orderIds: string[]): Promise<Map<string, Date>> {
+  if (orderIds.length === 0) return new Map();
+  const db = await getDb();
+  const rows = await db.select({ id: schema.orders.id, at: schema.orders.processedAt }).from(schema.orders).where(inArray(schema.orders.id, orderIds));
+  return new Map(rows.map((r) => [r.id, r.at]));
+}
+
 export type SupplierTotal = { total: number; skus: string[] | null };
 
 export async function getSupplierTotals(orderIds: string[]): Promise<Map<string, SupplierTotal>> {

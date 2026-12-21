@@ -4,6 +4,13 @@ const pctFmt = new Intl.NumberFormat("es-ES", { style: "percent", minimumFractio
 const numFmt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 
 export const eur = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : eurFmt.format(n));
+/** Importe partido para titulares: "1234" + ",56 €". */
+export function eurParts(n: number): { whole: string; rest: string } {
+  const parts = eurFmt.formatToParts(n);
+  const i = parts.findIndex((p) => p.type === "decimal");
+  const join = (ps: Intl.NumberFormatPart[]) => ps.map((p) => p.value).join("");
+  return { whole: join(parts.slice(0, i)), rest: join(parts.slice(i)) };
+}
 export const eurShort = (n: number) => eur0.format(n);
 export const pct = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : pctFmt.format(n));
 export const num = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : numFmt.format(n));

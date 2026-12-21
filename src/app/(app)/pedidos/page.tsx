@@ -83,8 +83,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 <th className="px-2 text-right font-medium">IVA</th>
                 <th className="px-2 text-right font-medium">Comis.</th>
                 <th className="px-2 text-right font-medium">COGS</th>
-                <th className="px-2 text-right font-medium text-emerald-400">Benef. IVA desc.</th>
-                <th className="px-2 text-right font-medium text-sky-400">Benef. sin IVA</th>
+                <th className="px-2 text-right font-medium text-white">Benef. IVA desc.</th>
+                <th className="px-2 text-right font-medium text-zinc-400">Benef. sin IVA</th>
                 <th className="px-2 text-right font-medium">Margen</th>
               </tr>
             </thead>
@@ -105,8 +105,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                   <td className="num px-2 text-right text-zinc-400">{eur(o.vat)}</td>
                   <td className="num px-2 text-right text-zinc-400">{eur(o.gatewayFees + o.shopifyFees)}</td>
                   <td className="num px-2 text-right text-zinc-400">{eur(o.cogs)}</td>
-                  <td className={clsx("num px-2 text-right font-medium", o.profitAfterVat < 0 ? "text-rose-400" : "text-emerald-300")}>{eur(o.profitAfterVat)}</td>
-                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-rose-400" : "text-sky-300")}>{eur(o.profitBeforeVat)}</td>
+                  <td className={clsx("num px-2 text-right font-medium", o.profitAfterVat < 0 ? "text-red-400" : "text-white")}>{eur(o.profitAfterVat)}</td>
+                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-red-400" : "text-zinc-300")}>{eur(o.profitBeforeVat)}</td>
                   <td className="num px-2 text-right">{pct(f.view === "con" ? o.marginAfterVat : o.marginBeforeVat)}</td>
                 </tr>
               ))}
