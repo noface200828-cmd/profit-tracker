@@ -1,3 +1,4 @@
+import Link from "next/link";
 import clsx from "clsx";
 import { delta, eur, pct } from "@/lib/format";
 
@@ -123,6 +124,39 @@ export function Card({
       {children}
     </section>
   );
+}
+
+/** Fila de una tabla en móvil: a la izquierda qué es, a la derecha el beneficio. Con `href`, toda la fila es pulsable. */
+export function MobileRow({
+  title,
+  sub,
+  value,
+  valueSub,
+  badges,
+  href,
+}: {
+  title: string;
+  sub?: string;
+  value: number | null | undefined;
+  valueSub?: string;
+  badges?: React.ReactNode;
+  href?: string;
+}) {
+  const body = (
+    <>
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-sm font-medium text-white">{title}</div>
+        {sub && <div className="mt-0.5 text-xs text-zinc-400">{sub}</div>}
+        {badges && <div className="mt-1 flex flex-wrap gap-1">{badges}</div>}
+      </div>
+      <div className="num shrink-0 text-right">
+        <div className={clsx("text-base font-semibold", (value ?? 0) < 0 ? "text-red-400" : "text-white")}>{eur(value)}</div>
+        {valueSub && <div className="text-xs text-zinc-400">{valueSub}</div>}
+      </div>
+    </>
+  );
+  const cls = "-mx-3 flex min-h-14 items-center gap-3 px-3 py-2.5";
+  return href ? <Link href={href} prefetch={false} className={clsx(cls, "active:bg-zinc-900")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 /**

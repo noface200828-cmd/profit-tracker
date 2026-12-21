@@ -205,7 +205,7 @@ export function DateRangePicker({
               <div
                 key={d}
                 className={clsx(
-                  "relative h-9",
+                  "relative h-11 sm:h-9",
                   (inRange || (start && selTo > selFrom) || (end && selTo > selFrom)) && "bg-zinc-800/80",
                   start && selTo > selFrom && "rounded-l-full",
                   end && selTo > selFrom && "rounded-r-full",
@@ -221,7 +221,7 @@ export function DateRangePicker({
                   aria-label={longDay(d)}
                   aria-pressed={start || end || inRange}
                   className={clsx(
-                    "mx-auto flex h-9 w-9 items-center justify-center rounded-full tabular-nums",
+                    "mx-auto flex h-11 w-11 max-w-full sm:h-9 sm:w-9 items-center justify-center rounded-full tabular-nums",
                     disabled && "cursor-not-allowed text-zinc-700",
                     !disabled && !(start || end) && "text-zinc-200 hover:bg-zinc-700",
                     (start || end) && "bg-white font-semibold text-black",
@@ -248,7 +248,7 @@ export function DateRangePicker({
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
         aria-label={`Rango de fechas: ${label}`}
-        className={clsx("btn whitespace-nowrap", open && "border-white")}
+        className={clsx("btn whitespace-nowrap max-sm:w-full", open && "border-white")}
       >
         <CalendarDays className="h-4 w-4 text-zinc-400" aria-hidden />
         <span>{label}</span>
@@ -287,7 +287,7 @@ export function DateRangePicker({
                       aria-selected={on}
                       onClick={() => choosePreset(p.id)}
                       className={clsx(
-                        "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-left text-sm transition",
+                        "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-left text-sm transition max-sm:min-h-11",
                         "border sm:border-0",
                         on ? "border-white bg-white font-semibold text-black" : "border-zinc-800 text-zinc-300 hover:bg-zinc-900 hover:text-white",
                       )}
@@ -328,7 +328,7 @@ export function DateRangePicker({
                     type="button"
                     onClick={() => setView(addMonths(view, -1))}
                     aria-label="Mes anterior"
-                    className="absolute left-0 top-0 rounded-lg p-1 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                    className="absolute left-0 top-0 rounded-lg p-1 max-sm:-top-3 max-sm:p-3 text-zinc-400 hover:bg-zinc-900 hover:text-white"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -337,7 +337,7 @@ export function DateRangePicker({
                     onClick={() => setView(addMonths(view, 1))}
                     disabled={!canNext}
                     aria-label="Mes siguiente"
-                    className="absolute right-0 top-0 rounded-lg p-1 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-30"
+                    className="absolute right-0 top-0 rounded-lg p-1 max-sm:-top-3 max-sm:p-3 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-30"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -351,7 +351,7 @@ export function DateRangePicker({
                   {picking ? "Elige el día final" : rangeLabel(draft.preset, draft.from, draft.to)}
                 </p>
 
-                <div className="mt-3 flex justify-end gap-2 border-t border-zinc-900 pt-3">
+                <div className="mt-3 flex justify-end gap-2 border-t border-zinc-900 pt-3 max-sm:*:flex-1">
                   <button type="button" className="btn" onClick={() => close()}>
                     Cancelar
                   </button>

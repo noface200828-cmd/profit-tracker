@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
-import { Card } from "@/components/ui";
+import { Card, MobileRow } from "@/components/ui";
 import { countryName, eur, flag, num, pct } from "@/lib/format";
 import { readFilters, sp, type SearchParams } from "@/lib/range";
 import { getStores } from "@/lib/server/data";
@@ -26,7 +26,7 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <Link href={`/productos?${keepParams(q, { tab: backTab })}`} className="text-sm text-zinc-400 hover:text-white">
+        <Link href={`/productos?${keepParams(q, { tab: backTab })}`} className="back-link">
           ← Productos
         </Link>
         <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={f.view} />
@@ -77,7 +77,19 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
         {variants.length === 0 ? (
           <p className="text-sm text-zinc-500">Este producto no tiene variantes registradas.</p>
         ) : (
-          <div className="-mx-3 overflow-x-auto sm:mx-0">
+          <>
+          <div className="divide-y divide-zinc-900 md:hidden">
+            {variants.map((v) => (
+              <MobileRow
+                key={v.key}
+                title={v.title}
+                sub={[v.price != null ? eur(v.price) : null, `${v.stats ? num(v.stats.units) : 0} ud.`, `ventas ${eur(v.stats?.netCollected)}`, v.deleted ? "borrada en Shopify" : null].filter(Boolean).join(" · ")}
+                value={v.stats?.profitAfterVat}
+                valueSub={`sin restar IVA ${eur(v.stats?.profitBeforeVat)}`}
+              />
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
                 <tr className="border-b border-zinc-900 text-left text-xs text-zinc-500">
@@ -106,6 +118,7 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -113,7 +126,20 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
         {orders.length === 0 ? (
           <p className="text-sm text-zinc-500">No hay pedidos con este producto en el rango elegido.</p>
         ) : (
-          <div className="-mx-3 overflow-x-auto sm:mx-0">
+          <>
+          <div className="divide-y divide-zinc-900 md:hidden">
+            {orders.map((o) => (
+              <MobileRow
+                key={o.orderId}
+                href={`/pedidos/detalle?id=${encodeURIComponent(o.orderId)}`}
+                title={`${flag(o.country)} ${o.name}`}
+                sub={`${o.day.slice(8, 10)}/${o.day.slice(5, 7)} · ${num(o.units)} ud. · ventas ${eur(o.netCollected)}${o.missingCost ? " · sin coste" : ""}`}
+                value={o.profitAfterVat}
+                valueSub={`sin restar IVA ${eur(o.profitBeforeVat)}`}
+              />
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-zinc-900 text-left text-xs text-zinc-500">
@@ -148,6 +174,7 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
     </div>

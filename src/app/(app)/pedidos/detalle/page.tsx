@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import clsx from "clsx";
 import { getDb, schema } from "@/db";
 import { computeOrderProfit } from "@/lib/calc";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, MobileRow, PageHeader } from "@/components/ui";
 import { countryName, eur, flag, pct } from "@/lib/format";
 import { sp, type SearchParams } from "@/lib/range";
 import { getCostIndex, getSupplierTotals, rowToOrderInput } from "@/lib/server/data";
@@ -36,7 +36,7 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/pedidos" className="text-sm text-zinc-400 hover:text-white">← Pedidos</Link>
+      <Link href="/pedidos" className="back-link">← Pedidos</Link>
       <PageHeader
         title={`${flag(o.country)} Pedido ${o.name}`}
         subtitle={`${store?.name} · ${o.day} · ${countryName(o.country)} · IVA ${pct(o.vatRate)} ${o.taxesIncluded ? "incluido" : "añadido"} · ${row.financialStatus ?? ""} ${row.fulfillmentStatus ?? ""}`}
@@ -80,7 +80,19 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
         </div>
       </Card>
       <Card title="Líneas">
-        <div className="-mx-3 overflow-x-auto sm:mx-0">
+        <div className="divide-y divide-zinc-900 md:hidden">
+          {row.lines.map((l, i) => (
+            <MobileRow
+              key={i}
+              title={l.title}
+              sub={[l.variantTitle, `${l.quantity} × ${eur(l.unitPrice)}`, l.discount > 0 ? `desc. ${eur(l.discount)}` : null, `coste ${eur(o.lines[i].cogs)}`].filter(Boolean).join(" · ")}
+              badges={o.lines[i].missingCost ? <Badge tone="amber">sin coste</Badge> : null}
+              value={o.lines[i].profitAfterVat}
+              valueSub={`sin restar IVA ${eur(o.lines[i].profitBeforeVat)}`}
+            />
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[560px] text-sm">
             <thead className="text-left text-xs text-zinc-400">
               <tr className="border-b border-zinc-800">
@@ -115,24 +127,24 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
       <div className="grid gap-3 sm:grid-cols-2">
         <Card title="Transacciones">
           {row.transactions.map((t, i) => (
-            <div key={i} className="flex justify-between text-sm">
+            <div key={i} className="flex justify-between gap-3 py-1 text-sm">
               <span className="text-zinc-400">{t.kind} · {t.gateway} · {t.status}</span>
-              <span className="num">{eur(t.amount)} <span className="text-zinc-500">(com. {t.fee == null ? "—" : eur(t.fee)})</span></span>
+              <span className="num text-right">{eur(t.amount)} <span className="text-zinc-500">(com. {t.fee == null ? "—" : eur(t.fee)})</span></span>
             </div>
           ))}
           {row.transactions.length === 0 && <p className="text-sm text-zinc-500">Sin transacciones</p>}
         </Card>
         <Card title="Reembolsos y proveedor">
           {row.refunds.map((r, i) => (
-            <div key={i} className="flex justify-between text-sm">
+            <div key={i} className="flex justify-between gap-3 py-1 text-sm">
               <span className="text-zinc-400">Reembolso {r.createdAt.slice(0, 10)}</span>
-              <span className="num">{eur(r.amount)}</span>
+              <span className="num text-right">{eur(r.amount)}</span>
             </div>
           ))}
           {supplier.map((s) => (
-            <div key={s.id} className="flex justify-between text-sm">
+            <div key={s.id} className="flex justify-between gap-3 py-1 text-sm">
               <span className="text-zinc-400">{s.supplierId} · {s.status}</span>
-              <span className="num">{eur(s.totalEur)} <span className="text-zinc-500">(prod. {eur(s.productCost)} + envío {eur(s.shippingCost)})</span></span>
+              <span className="num text-right">{eur(s.totalEur)} <span className="text-zinc-500">(prod. {eur(s.productCost)} + envío {eur(s.shippingCost)})</span></span>
             </div>
           ))}
           {row.refunds.length === 0 && supplier.length === 0 && <p className="text-sm text-zinc-500">Nada que mostrar</p>}

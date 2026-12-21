@@ -3,24 +3,37 @@ import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { DailyChart, WaterfallChart } from "@/components/charts";
 import { Card, DualProfit, Kpi, PageHeader } from "@/components/ui";
+import { TodayHero } from "@/components/today-hero";
 import { countryName, eur, flag, num, pct } from "@/lib/format";
-import { readFilters, type SearchParams } from "@/lib/range";
+import { nowTimeMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
 import { getDashboard, getStores } from "@/lib/server/data";
 import { credsFor } from "@/lib/shopify/client";
 
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   const stores = await getStores();
   const f = await readFilters(searchParams, stores.map((s) => s.id));
-  const { current, previous } = await getDashboard(f.from, f.to, f.selected);
+  const today = todayMadrid();
+  const [{ current, previous }, day] = await Promise.all([
+    getDashboard(f.from, f.to, f.selected),
+    getDashboard(today, today, f.selected),
+  ]);
   const t = current.totals;
   const p = previous.totals;
   const view = f.view;
   const anyConnected = stores.some((s) => credsFor(s.envKey) != null);
 
   const header = (
-    <PageHeader title="Resumen">
-      <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
-    </PageHeader>
+    <>
+      <TodayHero
+        today={day.current.totals}
+        yesterday={day.previous.totals}
+        updatedAt={nowTimeMadrid()}
+        store={stores.find((s) => s.id === f.store) ?? null}
+      />
+      <PageHeader title="Resumen">
+        <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
+      </PageHeader>
+    </>
   );
 
   if (t.orders === 0) {

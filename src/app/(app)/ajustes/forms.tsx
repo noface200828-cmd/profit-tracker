@@ -71,8 +71,8 @@ export function SettingsForm({ s }: { s: CalcSettings }) {
           <input name="defaultEuVatRate" className="input" defaultValue={p100(s.defaultEuVatRate)} />
           <p className="mt-1 text-xs text-zinc-500">Fuera de la UE el IVA es 0 (exportación).</p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-zinc-200">
-          <input type="checkbox" name="pricesIncludeVat" defaultChecked={s.pricesIncludeVat} className="accent-white" />
+        <label className="check text-sm text-zinc-200">
+          <input type="checkbox" name="pricesIncludeVat" defaultChecked={s.pricesIncludeVat} />
           Mis precios incluyen IVA (si Shopify no lo indica en el pedido)
         </label>
         <div>
@@ -117,7 +117,7 @@ function ActionButton({ action, label, fields, className = "btn" }: {
 }) {
   const [r, act, pending] = useActionState(action, undefined);
   return (
-    <form action={act} className="space-y-1">
+    <form action={act} className="space-y-1 max-sm:w-full max-sm:[&>button]:w-full">
       {Object.entries(fields ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <button className={className} disabled={pending}>{pending ? "Trabajando…" : label}</button>
       <Msg r={r} />
@@ -154,7 +154,7 @@ export function DemoActions() {
 export function AddStoreForm() {
   const [r, action, pending] = useActionState(addStore, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form action={action} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
       <div>
         <label className="label">Nombre</label>
         <input name="name" className="input py-1.5" placeholder="p. ej. Geheimtassen" />

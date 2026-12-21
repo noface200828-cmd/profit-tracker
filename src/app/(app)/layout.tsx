@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { BottomNav, SideNav } from "@/components/nav";
+import { Refresher } from "@/components/refresher";
 import { logout } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </button>
         </form>
       </aside>
-      <main className="min-w-0 flex-1 px-3 pb-24 pt-3 sm:px-6 lg:pb-10 lg:pt-6">
-        <Link href="/" className="mb-3 block text-base font-semibold tracking-tight lg:hidden">Profit Tracker</Link>
+      <main className="page-pad min-w-0 flex-1">
+        <div className="mb-1 flex min-h-11 items-center justify-between lg:hidden">
+          <Link href="/" className="flex min-h-11 items-center text-base font-semibold tracking-tight">Profit Tracker</Link>
+          <Refresher />
+        </div>
         {children}
       </main>
       <Suspense>

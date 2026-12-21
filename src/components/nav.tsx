@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BarChart3, Package, Receipt, Settings, Wallet } from "lucide-react";
 import clsx from "clsx";
@@ -50,20 +50,30 @@ export function SideNav() {
   );
 }
 
+/** Señal inmediata al tocar: las pantallas se calculan en el servidor y pueden tardar un momento. */
+function TabIcon({ icon: Icon }: { icon: (typeof NAV)[number]["icon"] }) {
+  const { pending } = useLinkStatus();
+  return <Icon className={clsx("h-6 w-6", pending && "animate-pulse text-white")} aria-hidden />;
+}
+
 export function BottomNav() {
   const path = usePathname();
   const withKeep = useKeep();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {NAV.map(({ href, label, icon: Icon }) => {
+    <nav
+      aria-label="Secciones"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--nav-h)] grid-cols-5 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur lg:hidden"
+    >
+      {NAV.map(({ href, label, icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link
             key={href}
             href={withKeep(href)}
-            className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-white" : "text-zinc-600")}
+            aria-current={active ? "page" : undefined}
+            className={clsx("flex flex-col items-center justify-center gap-0.5 text-[11px] active:bg-zinc-900", active ? "font-semibold text-white" : "text-zinc-400")}
           >
-            <Icon className="h-5 w-5" />
+            <TabIcon icon={icon} />
             {label}
           </Link>
         );
