@@ -6,7 +6,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+        <h1 className="text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.05em] text-white lg:text-2xl lg:tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {children}

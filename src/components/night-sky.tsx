@@ -1,3 +1,5 @@
+import { Horizon } from "@/components/horizon";
+
 /** Cielo del login: pura decoración (ahí no hay datos). Posiciones fijas, sin azar al pintar. */
 function dust(seed: number, n: number) {
   let a = seed;
@@ -24,7 +26,7 @@ export function NightSky() {
           ))}
         </svg>
       ))}
-      <div className="night-planet" />
+      <Horizon id="login" top={78} light={75} sag={5.2} glow={0.6} reach={23} weight={0.4} className="absolute inset-0 h-full w-full" />
     </div>
   );
 }

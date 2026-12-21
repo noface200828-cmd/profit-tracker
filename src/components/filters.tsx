@@ -63,6 +63,7 @@ export function Filters({
         })}
       </div>
 
+      <div className="flex flex-wrap gap-2 sm:contents">
       <DateRangePicker
         preset={opt.preset}
         from={opt.from}
@@ -77,12 +78,12 @@ export function Filters({
       />
 
       {showView && (
-        <div className="seg" role="group" aria-label="Vista de IVA" title="Qué beneficio usan las gráficas y la ordenación">
+        <div className="seg max-sm:flex-1" role="group" aria-label="Vista de IVA" title="Qué beneficio usan las gráficas y la ordenación">
           <button
             type="button"
             aria-pressed={opt.view === "con"}
             onClick={() => opt.view !== "con" && set({ iva: null }, { view: "con" })}
-            className={clsx("whitespace-nowrap max-sm:flex-1", opt.view === "con" ? "seg-btn-on" : "seg-btn")}
+            className={clsx("whitespace-nowrap max-sm:flex-1 max-sm:px-2! max-sm:text-[0.8125rem]!", opt.view === "con" ? "seg-btn-on" : "seg-btn")}
           >
             IVA descontado
           </button>
@@ -90,12 +91,13 @@ export function Filters({
             type="button"
             aria-pressed={opt.view === "sin"}
             onClick={() => opt.view !== "sin" && set({ iva: "sin" }, { view: "sin" })}
-            className={clsx("whitespace-nowrap max-sm:flex-1", opt.view === "sin" ? "seg-btn-on" : "seg-btn")}
+            className={clsx("whitespace-nowrap max-sm:flex-1 max-sm:px-2! max-sm:text-[0.8125rem]!", opt.view === "sin" ? "seg-btn-on" : "seg-btn")}
           >
             Sin restar IVA
           </button>
         </div>
       )}
+      </div>
 
       <span className={clsx("flex h-5 w-5 items-center justify-center max-sm:absolute max-sm:-top-7 max-sm:right-0", !pending && "invisible")} role="status" aria-live="polite">
         <Loader2 className="h-4 w-4 animate-spin text-zinc-400" aria-hidden />

@@ -239,7 +239,7 @@ export function DateRangePicker({
   };
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative max-sm:grow">
       <button
         ref={trigger}
         type="button"
@@ -250,7 +250,7 @@ export function DateRangePicker({
         aria-label={`Rango de fechas: ${label}`}
         className={clsx("btn whitespace-nowrap max-sm:w-full", open && "border-white")}
       >
-        <CalendarDays className="h-4 w-4 text-zinc-400" aria-hidden />
+        <CalendarDays className="h-4 w-4 text-zinc-400 max-sm:hidden" aria-hidden />
         <span>{label}</span>
         {pending && <span className="sr-only">Cargando…</span>}
       </button>

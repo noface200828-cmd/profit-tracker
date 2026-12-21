@@ -2,8 +2,10 @@ const eurFmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EU
 const eur0 = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const pctFmt = new Intl.NumberFormat("es-ES", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const numFmt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+/** Signo menos tipográfico: el guion que da Intl se pierde junto a las cifras. */
+const minus = (s: string) => s.replace("-", "−");
 
-export const eur = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : eurFmt.format(n));
+export const eur = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : minus(eurFmt.format(n)));
 /** Importe partido para titulares: "1234" + ",56 €". */
 export function eurParts(n: number): { whole: string; rest: string } {
   const parts = eurFmt.formatToParts(n);
@@ -12,7 +14,7 @@ export function eurParts(n: number): { whole: string; rest: string } {
   return { whole: join(parts.slice(0, i)), rest: join(parts.slice(i)) };
 }
 export const eurShort = (n: number) => eur0.format(n);
-export const pct = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : pctFmt.format(n));
+export const pct = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : minus(pctFmt.format(n)));
 export const num = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : numFmt.format(n));
 
 /** Variación relativa entre dos valores (null si no tiene sentido). */
@@ -28,3 +30,16 @@ export const COUNTRY_NAMES: Record<string, string> = {
 export const countryName = (c: string | null) => (c ? COUNTRY_NAMES[c] ?? c : "Desconocido");
 export const flag = (c: string | null) =>
   c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : "🌍";
+
+/** Minuto del día → "20:41". */
+export const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+const dayFmt = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** "Hoy", "Ayer" o "Viernes, 18 de diciembre" a partir de días "yyyy-MM-dd". */
+export function dayLabel(day: string, today: string): string {
+  const ago = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
+  if (ago === 0) return "Hoy";
+  if (ago === 1) return "Ayer";
+  const s = dayFmt.format(new Date(day));
+  return s[0].toUpperCase() + s.slice(1);
+}

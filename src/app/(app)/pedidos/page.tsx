@@ -1,17 +1,19 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
-import { Badge, Card, MobileRow, PageHeader } from "@/components/ui";
+import { DayOrders, type DayOrder } from "@/components/day-orders";
+import { Badge, Card, PageHeader } from "@/components/ui";
 import type { OrderProfit } from "@/lib/calc";
-import { eur, flag, pct } from "@/lib/format";
-import { readFilters, sp, type SearchParams } from "@/lib/range";
-import { getOrderProfits, getStores } from "@/lib/server/data";
+import { dayLabel, eur, flag, pct } from "@/lib/format";
+import { minuteMadrid, readFilters, sp, todayMadrid, type SearchParams } from "@/lib/range";
+import { starSize } from "@/lib/sky";
+import { getOrderProfits, getOrderTimes, getStores } from "@/lib/server/data";
 
 const FILTERS = [
-  { id: "todos", label: "Todos" },
-  { id: "negativos", label: "Margen negativo" },
-  { id: "incompletos", label: "Coste incompleto" },
-  { id: "reembolsos", label: "Con reembolso" },
+  { id: "todos", label: "Todos", test: () => true },
+  { id: "negativos", label: "En pérdida", test: (o: OrderProfit) => o.profitAfterVat < 0 },
+  { id: "incompletos", label: "Sin coste", test: (o: OrderProfit) => o.incomplete },
+  { id: "reembolsos", label: "Con reembolso", test: (o: OrderProfit) => o.refunds > 0 },
 ];
 
 /** Etiquetas del pedido (null si no lleva ninguna). */
@@ -34,45 +36,61 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const filtro = sp(q.filtro) ?? "todos";
   const all = await getOrderProfits(f.from, f.to, f.selected);
   const rows = all
-    .filter((o) =>
-      filtro === "negativos" ? o.profitAfterVat < 0 : filtro === "incompletos" ? o.incomplete : filtro === "reembolsos" ? o.refunds > 0 : true,
-    )
+    .filter((FILTERS.find((x) => x.id === filtro) ?? FILTERS[0]).test)
     .sort((a, b) => (a.day === b.day ? b.name.localeCompare(a.name) : b.day.localeCompare(a.day)));
   const keep = new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (typeof v === "string" && k !== "filtro" ? [[k, v]] : [])));
   const shown = rows.slice(0, 300);
 
+  // Móvil: una tabla por día, con el total del día (de todos sus pedidos filtrados, aunque la lista se corte).
+  const times = await getOrderTimes(shown.map((o) => o.orderId));
+  const biggest = Math.max(1, ...shown.map((o) => o.netCollected));
+  const profitOf = (o: OrderProfit) => (f.view === "con" ? o.profitAfterVat : o.profitBeforeVat);
+  const totals = new Map<string, number>();
+  for (const o of rows) totals.set(o.day, (totals.get(o.day) ?? 0) + profitOf(o));
+  const days = new Map<string, DayOrder[]>();
+  for (const o of shown) {
+    const list = days.get(o.day) ?? [];
+    days.set(o.day, list);
+    list.push({
+      id: o.orderId,
+      name: o.name,
+      minute: minuteMadrid(times.get(o.orderId)),
+      place: `${flag(o.country)} ${names[o.storeId] ?? o.storeId}`,
+      collected: o.netCollected,
+      profit: profitOf(o),
+      margin: f.view === "con" ? o.marginAfterVat : o.marginBeforeVat,
+      size: starSize(o.netCollected, biggest),
+      incomplete: o.incomplete,
+      refunded: o.refunds > 0,
+    });
+  }
+
+  for (const list of days.values()) list.sort((a, b) => b.minute - a.minute || b.name.localeCompare(a.name));
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Pedidos" subtitle={`${rows.length} pedidos · ${f.from} → ${f.to}`}>
+      <PageHeader title="Pedidos">
         <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={f.view} />
       </PageHeader>
-      <div className="flex flex-wrap gap-2">
+      <div className="bleed no-scrollbar flex gap-0.5 overflow-x-auto px-4 sm:px-0">
         {FILTERS.map((x) => {
           const p = new URLSearchParams(keep);
           if (x.id !== "todos") p.set("filtro", x.id);
           return (
-            <Link key={x.id} href={`/pedidos?${p}`} className={clsx("flex items-center rounded-lg px-3 py-1 text-sm max-lg:min-h-11", filtro === x.id ? "bg-zinc-700" : "bg-zinc-900 text-zinc-400")}>
-              {x.label}
+            <Link key={x.id} href={`/pedidos?${p}`} className={clsx("flex shrink-0 items-center gap-1.5 rounded-[0.875rem] px-3.5 py-1.5 text-[0.9375rem] transition-colors max-lg:min-h-11 lg:text-sm", filtro === x.id ? "bg-zinc-800 font-medium text-white" : "text-zinc-400 hover:text-white")} aria-current={filtro === x.id ? "true" : undefined}>
+              {x.label} <span className="num">{all.filter(x.test).length}</span>
             </Link>
           );
         })}
       </div>
-      <Card>
-        <div className="divide-y divide-zinc-900 md:hidden">
-          {shown.map((o) => (
-            <MobileRow
-              key={o.orderId}
-              href={`/pedidos/detalle?id=${encodeURIComponent(o.orderId)}`}
-              title={`${flag(o.country)} ${o.name}`}
-              sub={`${o.day.slice(8, 10)}/${o.day.slice(5, 7)} · ${names[o.storeId]} · cobrado ${eur(o.netCollected)}`}
-              badges={orderBadges(o)}
-              value={f.view === "con" ? o.profitAfterVat : o.profitBeforeVat}
-              valueSub={`margen ${pct(f.view === "con" ? o.marginAfterVat : o.marginBeforeVat)}`}
-            />
-          ))}
-          {shown.length === 0 && <p className="py-6 text-center text-sm text-zinc-500">No hay pedidos</p>}
-        </div>
-        <div className="hidden overflow-x-auto md:block">
+      <div className="space-y-8 md:hidden">
+        {[...days].map(([day, list]) => (
+          <DayOrders key={day} title={dayLabel(day, todayMadrid())} total={totals.get(day) ?? 0} orders={list} />
+        ))}
+        {shown.length === 0 && <p className="py-10 text-center text-[0.9375rem] text-zinc-400">No hay pedidos con estos filtros.</p>}
+      </div>
+      <Card className="hidden md:block">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="text-left text-xs text-zinc-400">
               <tr className="border-b border-zinc-800">
@@ -116,10 +134,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
             </tbody>
           </table>
         </div>
-        {rows.length > shown.length && <p className="mt-2 text-xs text-zinc-500">Mostrando 300 de {rows.length}. Acota el rango de fechas para ver el resto.</p>}
-        <p className="mt-2 text-xs text-zinc-500 md:hidden">Beneficio {f.view === "con" ? "con IVA descontado" : "sin restar IVA"}. Toca un pedido para ver el desglose.</p>
-        <p className="mt-2 text-xs text-zinc-500">El beneficio por pedido es antes de gastos fijos (esos se reparten por día en el resumen).</p>
       </Card>
+      <div className="space-y-2 text-[0.8125rem] leading-[1.125rem] text-zinc-400">
+        {rows.length > shown.length && <p>Mostrando 300 de {rows.length}. Acota el rango de fechas para ver el resto.</p>}
+        <p>Beneficio de cada pedido {f.view === "con" ? "con el IVA descontado" : "sin restar el IVA"}, antes de gastos fijos (esos se reparten por día en el resumen).<span className="md:hidden"> Debajo, el margen.</span></p>
+      </div>
     </div>
   );
 }

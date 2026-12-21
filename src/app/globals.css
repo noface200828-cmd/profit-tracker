@@ -20,13 +20,20 @@ body {
 
 /* Márgenes de página que respetan la muesca y la barra de inicio del iPhone (--nav-h: barra inferior) */
 :root {
-  --nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  --nav-h: calc(4rem + env(safe-area-inset-bottom));
 }
 .page-pad {
   padding-top: max(0.75rem, env(safe-area-inset-top));
-  padding-left: max(0.75rem, env(safe-area-inset-left));
-  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
   padding-bottom: calc(var(--nav-h) + 1.5rem);
+}
+/* Hasta el borde de la pantalla en móvil */
+@media (width < 40rem) {
+  .bleed {
+    margin-left: calc(-1 * max(1rem, env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(1rem, env(safe-area-inset-right)));
+  }
 }
 @media (width >= 40rem) {
   .page-pad {
@@ -73,6 +80,9 @@ body {
 .check input {
   @apply h-5 w-5 shrink-0 accent-white lg:h-3.5 lg:w-3.5;
 }
+.no-scrollbar {
+  scrollbar-width: none;
+}
 /* Enlace de "volver": en la app instalada no hay botón atrás del navegador */
 .back-link {
   @apply inline-flex items-center text-sm text-zinc-400 hover:text-white max-lg:min-h-11 max-lg:pr-4;
@@ -95,14 +105,9 @@ body {
 /* ---------- Cielo ----------
    Dentro de la app cada estrella es un pedido; las decorativas solo existen en el login.
    Solo se animan opacity y transform. */
-.sky-horizon {
-  @apply absolute inset-x-0 h-px;
-  background: linear-gradient(90deg, #ffffff26, #ffffffb3 50%, #ffffff26);
-}
-.sky-horizon::after {
-  content: "";
-  @apply absolute inset-x-0 top-0 h-14;
-  background: radial-gradient(50% 100% at 50% 0, #ffffff1f, transparent);
+.sky-stem {
+  @apply absolute w-px -translate-x-1/2;
+  animation: fade-in 0.7s 0.2s ease-out backwards;
 }
 .sky-star {
   @apply absolute flex h-0 w-0 items-center justify-center;
@@ -116,9 +121,6 @@ body {
   background: radial-gradient(closest-side, color-mix(in srgb, currentColor 42%, transparent), transparent);
   animation: halo 3.2s ease-in-out infinite;
 }
-.sky-line {
-  animation: fade-in 0.7s 0.35s ease-out backwards;
-}
 @keyframes star-in {
   from { opacity: 0; transform: scale(0.2); }
 }
@@ -129,22 +131,6 @@ body {
   from { opacity: 0; }
 }
 
-/* Planeta a contraluz: disco negro con el borde encendido */
-.night-planet {
-  position: absolute;
-  left: 50%;
-  top: 80%;
-  width: max(190vw, 68rem);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #000;
-  box-shadow:
-    inset 0 2px 3px -1px #fff,
-    inset 0 26px 60px -34px #ffffffb3,
-    0 -2px 14px 0 #ffffff80,
-    0 -14px 90px 6px #ffffff33;
-}
 .night-layer-1 {
   animation: twinkle 5s ease-in-out infinite;
 }

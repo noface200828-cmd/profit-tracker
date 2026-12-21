@@ -5,7 +5,7 @@ import { DailyChart, WaterfallChart } from "@/components/charts";
 import { Card, DualProfit, Kpi, PageHeader } from "@/components/ui";
 import { TodayHero } from "@/components/today-hero";
 import { countryName, eur, flag, num, pct } from "@/lib/format";
-import { minuteMadrid, nowTimeMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
+import { minuteMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
 import { getDashboard, getOrderTimes, getStores } from "@/lib/server/data";
 import { credsFor } from "@/lib/shopify/client";
 
@@ -40,7 +40,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         yesterday={day.previous.totals}
         orders={todayOrders}
         now={minuteMadrid()}
-        updatedAt={nowTimeMadrid()}
         store={stores.find((s) => s.id === f.store) ?? null}
       />
       <PageHeader title="Resumen">
