@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { Card } from "@/components/ui";
-import { countryName, eur, flag, num, pct } from "@/lib/format";
+import { dayEs, countryName, eur, flag, num, pct } from "@/lib/format";
 import { readFilters, sp, type SearchParams } from "@/lib/range";
 import { getStores } from "@/lib/server/data";
 import { getProductDetail } from "@/lib/server/products";
@@ -46,23 +46,23 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
                 {p.variantCount > 0 ? `${p.variantCount} variante${p.variantCount === 1 ? "" : "s"}` : null}
                 {p.testedFrom ? ` · testeado desde ${p.testedFrom}` : null}
                 {p.status === "killed" && p.killedAt ? ` · muerto el ${p.killedAt}` : null}
-                {p.trackStatus == null ? ` · estado según Shopify (${p.shopifyStatus})` : null}
+                {p.trackStatus == null ? " · estado según Shopify" : null}
               </span>
             </div>
             <StatusButton id={p.id} status={p.status} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <ProfitBox label="Beneficio IVA descontado" value={s?.profitAfterVat} highlight />
-            <ProfitBox label="Beneficio sin restar IVA" value={s?.profitBeforeVat} />
+            <ProfitBox label="Beneficio IVA descontado" value={s?.profitAfterVat} highlight={f.view === "con"} />
+            <ProfitBox label="Beneficio sin restar IVA" value={s?.profitBeforeVat} highlight={f.view === "sin"} />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="Pedidos" value={s ? num(s.orders) : "—"} />
             <Stat label="Unidades" value={s ? num(s.units) : "—"} />
             <Stat label="Ventas cobradas" value={eur(s?.netCollected)} />
             <Stat label="IVA" value={eur(s?.vat)} />
-            <Stat label="Coste (COGS)" value={eur(s?.cogs)} />
-            <Stat label="Margen" value={pct(s?.marginAfterVat)} hint="sobre ingresos sin IVA" />
+            <Stat label="Coste y envío" value={eur(s?.cogs)} />
+            <Stat label="Margen" value={pct(f.view === "con" ? s?.marginAfterVat : s?.marginBeforeVat)} hint={f.view === "con" ? "sobre ventas sin IVA" : "sobre ventas"} />
           </div>
           {s?.missingCost && (
             <p className="text-xs text-zinc-400">
@@ -129,9 +129,9 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.orderId} className="border-b border-zinc-900/60 last:border-0">
-                    <td className="num whitespace-nowrap px-3 py-2 text-zinc-400 sm:pl-0">{o.day}</td>
+                    <td className="num whitespace-nowrap px-3 py-2 text-zinc-400 sm:pl-0">{dayEs(o.day)}</td>
                     <td className="px-3 py-2">
-                      <Link href={`/pedidos/detalle?id=${encodeURIComponent(o.orderId)}`} className="text-white hover:underline">
+                      <Link href={`/pedidos/detalle?${keepParams(q, { id: o.orderId, producto: p.id })}`} className="text-white hover:underline">
                         {o.name}
                       </Link>
                       {o.missingCost && <span className="ml-1 text-[11px] text-zinc-500">sin coste</span>}
@@ -156,7 +156,7 @@ export default async function ProductDetailPage({ searchParams }: { searchParams
 
 function ProfitBox({ label, value, highlight }: { label: string; value: number | null | undefined; highlight?: boolean }) {
   return (
-    <div className={clsx("card p-3 sm:p-4", highlight && "border-zinc-700")}>
+    <div className={clsx("card p-3 sm:p-4", highlight && "border-white/80")}>
       <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">{label}</div>
       <Money value={value} className="mt-1 block text-xl font-semibold sm:text-2xl" />
     </div>

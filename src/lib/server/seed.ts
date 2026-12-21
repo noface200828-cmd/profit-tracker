@@ -6,7 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 
 /**
  * Tiendas definidas por la variable STORES, formato "CLAVE:Nombre,CLAVE2:Nombre 2"
- * (p. ej. STORES="MONDNAH:Mondnah,SPOTHOG:SpotHog"). La CLAVE es el prefijo de las
+ * (p. ej. STORES="TIENDA1:Mi tienda,TIENDA2:Mi otra tienda"). La CLAVE es el prefijo de las
  * variables SHOPIFY_<CLAVE>_*. También se pueden añadir desde Ajustes.
  */
 export function storesFromEnv(): { id: string; name: string; envKey: string }[] {

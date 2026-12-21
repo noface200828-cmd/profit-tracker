@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { printify } from "./printify";
 import type { SupplierAdapter } from "./types";
@@ -25,6 +25,12 @@ export async function syncSupplierCosts(sinceDays = 60) {
       for (const c of costs) {
         const orderId = byLegacy.get(c.shopOrderId);
         if (!orderId) continue;
+        if (c.cancelled) {
+          await db
+            .delete(schema.supplierOrderCosts)
+            .where(and(eq(schema.supplierOrderCosts.supplierId, c.supplierId), eq(schema.supplierOrderCosts.externalId, c.externalId)));
+          continue;
+        }
         matched++;
         const values = {
           orderId, supplierId: c.supplierId, externalId: c.externalId, productCost: c.productCost * fx,

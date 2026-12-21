@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { eur, flag, pct } from "@/lib/format";
-import { readFilters, sp, type SearchParams } from "@/lib/range";
+import { filterParams, readFilters, sp, type SearchParams } from "@/lib/range";
 import { getOrderProfits, getStores } from "@/lib/server/data";
 
 const FILTERS = [
@@ -24,26 +24,26 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
     .filter((o) =>
       filtro === "negativos" ? o.profitAfterVat < 0 : filtro === "incompletos" ? o.incomplete : filtro === "reembolsos" ? o.refunds > 0 : true,
     )
-    .sort((a, b) => (a.day === b.day ? b.name.localeCompare(a.name) : b.day.localeCompare(a.day)));
+    .sort((a, b) => (a.day === b.day ? b.name.localeCompare(a.name, "es", { numeric: true }) : b.day.localeCompare(a.day)));
   const keep = new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (typeof v === "string" && k !== "filtro" ? [[k, v]] : [])));
   const shown = rows.slice(0, 300);
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Pedidos" subtitle={`${rows.length} pedidos · ${f.from} → ${f.to}`}>
+      <PageHeader title="Pedidos" subtitle={`${rows.length} pedido${rows.length === 1 ? "" : "s"}. El beneficio es antes de gastos fijos.`}>
         <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={f.view} />
       </PageHeader>
-      <div className="flex flex-wrap gap-2">
+      <nav className="seg w-fit max-w-full overflow-x-auto" aria-label="Filtrar pedidos">
         {FILTERS.map((x) => {
           const p = new URLSearchParams(keep);
           if (x.id !== "todos") p.set("filtro", x.id);
           return (
-            <Link key={x.id} href={`/pedidos?${p}`} className={clsx("rounded-lg px-3 py-1 text-sm", filtro === x.id ? "bg-zinc-700" : "bg-zinc-900 text-zinc-400")}>
+            <Link key={x.id} href={`/pedidos?${p}`} className={clsx("whitespace-nowrap", filtro === x.id ? "seg-btn-on" : "seg-btn")} aria-current={filtro === x.id ? "page" : undefined}>
               {x.label}
             </Link>
           );
         })}
-      </div>
+      </nav>
       <Card>
         <div className="-mx-3 overflow-x-auto sm:mx-0">
           <table className="w-full min-w-[720px] text-sm">
@@ -55,9 +55,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 <th className="px-2 text-right font-medium">Cobrado</th>
                 <th className="px-2 text-right font-medium">IVA</th>
                 <th className="px-2 text-right font-medium">Comis.</th>
-                <th className="px-2 text-right font-medium">COGS</th>
-                <th className="px-2 text-right font-medium text-emerald-400">Benef. IVA desc.</th>
-                <th className="px-2 text-right font-medium text-sky-400">Benef. sin IVA</th>
+                <th className="px-2 text-right font-medium">Coste</th>
+                <th className="px-2 text-right font-medium">Benef. IVA desc.</th>
+                <th className="px-2 text-right font-medium">Sin restar IVA</th>
                 <th className="px-2 text-right font-medium">Margen</th>
               </tr>
             </thead>
@@ -65,13 +65,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               {shown.map((o) => (
                 <tr key={o.orderId} className="border-b border-zinc-900 hover:bg-zinc-800/40">
                   <td className="px-2 py-2">
-                    <Link href={`/pedidos/detalle?id=${encodeURIComponent(o.orderId)}`} className="font-medium text-zinc-100 underline-offset-2 hover:underline">
+                    <Link href={`/pedidos/detalle?${filterParams(q, { id: o.orderId, ...(filtro !== "todos" && { filtro }) })}`} className="font-medium text-zinc-100 underline-offset-2 hover:underline">
                       {flag(o.country)} {o.name}
                     </Link>
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 empty:hidden">
                       {o.incomplete && <Badge tone="amber">sin coste</Badge>}
                       {o.refunds > 0 && <Badge tone="sky">reembolso</Badge>}
-                      {o.cogsSource === "supplier" && <Badge tone="emerald">coste real</Badge>}
                     </div>
                   </td>
                   <td className="num px-2 text-zinc-400">{o.day.slice(8, 10)}/{o.day.slice(5, 7)}</td>
@@ -80,8 +79,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                   <td className="num px-2 text-right text-zinc-400">{eur(o.vat)}</td>
                   <td className="num px-2 text-right text-zinc-400">{eur(o.gatewayFees + o.shopifyFees)}</td>
                   <td className="num px-2 text-right text-zinc-400">{eur(o.cogs)}</td>
-                  <td className={clsx("num px-2 text-right font-medium", o.profitAfterVat < 0 ? "text-rose-400" : "text-emerald-300")}>{eur(o.profitAfterVat)}</td>
-                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-rose-400" : "text-sky-300")}>{eur(o.profitBeforeVat)}</td>
+                  <td className={clsx("num px-2 text-right font-medium", o.profitAfterVat < 0 ? "text-red-400" : "text-white")}>{eur(o.profitAfterVat)}</td>
+                  <td className={clsx("num px-2 text-right", o.profitBeforeVat < 0 ? "text-red-400" : "text-zinc-400")}>{eur(o.profitBeforeVat)}</td>
                   <td className="num px-2 text-right">{pct(f.view === "con" ? o.marginAfterVat : o.marginBeforeVat)}</td>
                 </tr>
               ))}
@@ -92,7 +91,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
           </table>
         </div>
         {rows.length > shown.length && <p className="mt-2 text-xs text-zinc-500">Mostrando 300 de {rows.length}. Acota el rango de fechas para ver el resto.</p>}
-        <p className="mt-2 text-xs text-zinc-500">El beneficio por pedido es antes de gastos fijos (esos se reparten por día en el resumen).</p>
       </Card>
     </div>
   );

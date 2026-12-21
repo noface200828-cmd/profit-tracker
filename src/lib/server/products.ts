@@ -40,6 +40,8 @@ export interface ProductStats {
   profitBeforeVat: number;
   /** Beneficio IVA descontado / ingresos sin IVA. null si no hay ingresos. */
   marginAfterVat: number | null;
+  /** Beneficio sin restar IVA / ventas cobradas. */
+  marginBeforeVat: number | null;
   /** Alguna línea no tiene coste: el beneficio es una estimación por arriba. */
   missingCost: boolean;
 }
@@ -73,6 +75,7 @@ function finish(acc: Acc): ProductStats {
     profitAfterVat: acc.profitAfterVat,
     profitBeforeVat: acc.profitBeforeVat,
     marginAfterVat: Math.abs(revenue) > 1e-9 ? acc.profitAfterVat / revenue : null,
+    marginBeforeVat: Math.abs(acc.netCollected) > 1e-9 ? acc.profitBeforeVat / acc.netCollected : null,
     missingCost: acc.missingCost,
   };
 }

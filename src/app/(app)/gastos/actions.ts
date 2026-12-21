@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { todayMadrid } from "@/lib/range";
+import { fetchRateToEur } from "@/lib/shopify/fx";
 
 const num = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(",", "."));
 
@@ -33,6 +35,15 @@ export async function saveExpense(_prev: unknown, form: FormData) {
     storeId: form.get("storeId") || null,
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos no válidos" };
+  const { currency } = parsed.data;
+  if (currency === "EUR") parsed.data.fxRateToEur = 1;
+  else if (!String(form.get("fxRateToEur") ?? "").trim()) {
+    try {
+      parsed.data.fxRateToEur = await fetchRateToEur(currency, todayMadrid());
+    } catch {
+      return { ok: false, error: `No he podido consultar el cambio de ${currency} a euros. Escríbelo tú en «Cambio a EUR».` };
+    }
+  }
   const values = { ...parsed.data, missingAmount: amountRaw === "" || parsed.data.amount === 0 };
   const db = await getDb();
   const id = Number(form.get("id") || 0);

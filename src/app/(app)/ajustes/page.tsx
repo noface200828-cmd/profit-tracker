@@ -4,7 +4,7 @@ import { desc } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { credsFor, SHOPIFY_API_VERSION } from "@/lib/shopify/client";
-import { getRecentAlerts } from "@/lib/server/alerts";
+import { getEuSalesThisYear, getRecentAlerts } from "@/lib/server/alerts";
 import { getCalcSettings } from "@/lib/server/settings";
 import { printify } from "@/lib/suppliers/printify";
 import { AddStoreForm, DemoActions, PrintifyAction, SettingsForm, StoreActions } from "./forms";
@@ -16,12 +16,13 @@ const fmt = (d: Date | null) =>
 
 export default async function SettingsPage() {
   const db = await getDb();
-  const [settings, stores, runs, hooks, alerts] = await Promise.all([
+  const [settings, stores, runs, hooks, alerts, euSales] = await Promise.all([
     getCalcSettings(),
     db.select().from(schema.stores).orderBy(schema.stores.name),
     db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.startedAt)).limit(15),
     db.select().from(schema.webhookEvents).orderBy(desc(schema.webhookEvents.receivedAt)).limit(15),
     getRecentAlerts(),
+    getEuSalesThisYear(),
   ]);
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -76,7 +77,7 @@ export default async function SettingsPage() {
                   <StoreActions storeId={s.id} configured />
                 ) : (
                   <p className="text-sm text-zinc-400">
-                    Para conectarla, define en Vercel <code className="text-zinc-200">SHOPIFY_{s.envKey}_SHOP</code>,{" "}
+                    Para conectarla, define en Vercel (o en <code className="text-zinc-200">.env.local</code>) <code className="text-zinc-200">SHOPIFY_{s.envKey}_SHOP</code>,{" "}
                     <code className="text-zinc-200">SHOPIFY_{s.envKey}_CLIENT_ID</code> y{" "}
                     <code className="text-zinc-200">SHOPIFY_{s.envKey}_CLIENT_SECRET</code> (ver README).
                   </p>
@@ -100,7 +101,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card title="Cálculo">
-        <SettingsForm s={settings} />
+        <SettingsForm s={settings} euSales={euSales} />
       </Card>
 
       <Card title="Datos de prueba (inventados)" id="demo">

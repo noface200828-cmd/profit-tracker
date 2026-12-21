@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Package, Receipt, Settings, Wallet } from "lucide-react";
+import { BarChart3, FileText, Package, Receipt, Settings, Wallet } from "lucide-react";
 import clsx from "clsx";
 
 export const NAV = [
   { href: "/", label: "Resumen", icon: BarChart3 },
   { href: "/productos", label: "Productos", icon: Package },
+  { href: "/informe", label: "Informe", icon: FileText },
   { href: "/costes", label: "Costes", icon: Receipt },
   { href: "/gastos", label: "Gastos", icon: Wallet },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
@@ -22,7 +23,7 @@ function useKeep() {
     if (v) keep.set(k, v);
   }
   const s = keep.toString();
-  return (href: string) => (s && href !== "/ajustes" && href !== "/gastos" && href !== "/costes" ? `${href}?${s}` : href);
+  return (href: string) => (s ? `${href}?${s}` : href);
 }
 
 export function SideNav() {
@@ -54,14 +55,14 @@ export function BottomNav() {
   const path = usePathname();
   const withKeep = useKeep();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-zinc-900 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
       {NAV.map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link
             key={href}
             href={withKeep(href)}
-            className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-white" : "text-zinc-600")}
+            className={clsx("flex flex-col items-center gap-1 py-2 text-[10px]", active ? "text-white" : "text-zinc-500")}
           >
             <Icon className="h-5 w-5" />
             {label}

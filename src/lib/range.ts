@@ -83,3 +83,14 @@ export async function readFilters(searchParams: SearchParams, storeIds: string[]
   const view: "con" | "sin" = sp(q.iva) === "sin" ? "sin" : "con";
   return { store: selected.length === 1 && storeIds.length > 1 ? selected[0] : "todas", selected, view, ...range };
 }
+
+/** Parámetros de filtro que se conservan al pasar de una página a otra. */
+export function filterParams(q: Record<string, string | string[] | undefined>, extra: Record<string, string> = {}) {
+  const out = new URLSearchParams();
+  for (const k of ["tienda", "rango", "desde", "hasta", "iva"]) {
+    const v = sp(q[k]);
+    if (v) out.set(k, v);
+  }
+  for (const [k, v] of Object.entries(extra)) out.set(k, v);
+  return out.toString();
+}

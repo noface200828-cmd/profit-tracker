@@ -107,7 +107,13 @@ export interface OrderInput {
    * Coste real del proveedor para el pedido. Si trae `skus`, solo cubre las líneas con
    * esos SKU; el resto usa el coste manual (o queda sin coste). Sin `skus`, cubre todo.
    */
-  supplierCost?: { total: number; source: string; skus?: string[] | null } | null;
+  supplierCost?: {
+    total: number;
+    /** Parte de `total` que es envío (EUR). El resto (producto e impuestos) va a coste de producto. */
+    shipping?: number;
+    source: string;
+    skus?: string[] | null;
+  } | null;
 }
 
 export interface FeeRule {

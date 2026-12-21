@@ -1,3 +1,4 @@
+import Link from "next/link";
 import clsx from "clsx";
 import { delta, eur, pct } from "@/lib/format";
 
@@ -19,7 +20,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
  */
 export function Delta({ cur, prev, invert = false, danger = false }: { cur: number; prev: number; invert?: boolean; danger?: boolean }) {
   const d = delta(cur, prev);
-  if (d == null) return <span className="text-xs text-zinc-600">sin periodo anterior</span>;
+  if (d == null) return null;
   const flat = Math.abs(d) < 0.005;
   const good = invert ? d < 0 : d > 0;
   return (
@@ -40,6 +41,7 @@ export function Kpi({
   invert,
   hint,
   className,
+  href,
 }: {
   label: string;
   value: number | null;
@@ -48,9 +50,12 @@ export function Kpi({
   invert?: boolean;
   hint?: string;
   className?: string;
+  /** Si se pasa, la tarjeta entera lleva a esa página. */
+  href?: string;
 }) {
+  const Box = href ? Link : "div";
   return (
-    <div className={clsx("card flex flex-col p-3 sm:p-4", className)}>
+    <Box href={href as string} className={clsx("card flex flex-col p-3 sm:p-4", href && "transition hover:border-zinc-700", className)}>
       <div className="text-xs text-zinc-400">{label}</div>
       <div className={clsx("num mt-1 text-lg font-semibold sm:text-xl", value != null && value < 0 && format === eur && "text-red-400")}>{format(value)}</div>
       {hint && <div className="mt-0.5 text-[11px] leading-snug text-zinc-500">{hint}</div>}
@@ -59,7 +64,7 @@ export function Kpi({
           <Delta cur={value} prev={prev} invert={invert} />
         </div>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -72,6 +77,7 @@ export function DualProfit({
   prevBefore,
   view,
   format = eur,
+  note,
 }: {
   label: string;
   after: number | null;
@@ -80,6 +86,7 @@ export function DualProfit({
   prevBefore?: number | null;
   view: "con" | "sin";
   format?: (n: number | null) => string;
+  note?: React.ReactNode;
 }) {
   const cell = (title: string, v: number | null, prev: number | null | undefined, on: boolean) => (
     <div className={clsx("rounded-xl border p-2.5", on ? "border-white/80 bg-white/[0.04]" : "border-zinc-900")}>
@@ -95,6 +102,7 @@ export function DualProfit({
         {cell("IVA descontado", after, prevAfter, view === "con")}
         {cell("Sin restar IVA", before, prevBefore, view === "sin")}
       </div>
+      {note && <div className="mt-2 text-[11px] leading-snug text-zinc-400">{note}</div>}
     </div>
   );
 }

@@ -66,8 +66,9 @@ export async function markProductDeleted(productGid: string) {
   await db.update(schema.variants).set({ deleted: true }).where(eq(schema.variants.productId, productGid));
 }
 
-export async function syncProducts(store: Store, sinceIso?: string) {
-  return run(store.id, "products", async () => {
+export async function syncProducts(store: Store, sinceIso?: string, kind = "products") {
+  return run(store.id, kind, async () => {
+    const startedAt = new Date(); // lo que cambie mientras importamos entra en la siguiente
     const c = await storeCreds(store);
     let cursor: string | null = null;
     let count = 0;
@@ -80,7 +81,7 @@ export async function syncProducts(store: Store, sinceIso?: string) {
       cursor = data.products.pageInfo.hasNextPage ? data.products.pageInfo.endCursor : null;
     } while (cursor);
     const db = await getDb();
-    await db.update(schema.stores).set({ lastProductSyncAt: new Date() }).where(eq(schema.stores.id, store.id));
+    await db.update(schema.stores).set({ lastProductSyncAt: startedAt }).where(eq(schema.stores.id, store.id));
     return { count };
   });
 }
@@ -126,6 +127,7 @@ export async function upsertOrder(storeId: string, o: GqlOrder) {
  */
 export async function syncOrders(store: Store, sinceIso?: string, kind = "orders") {
   return run(store.id, kind, async () => {
+    const startedAt = new Date(); // lo que cambie mientras importamos entra en la siguiente
     const c = await storeCreds(store);
     let cursor: string | null = null;
     let count = 0;
@@ -138,7 +140,7 @@ export async function syncOrders(store: Store, sinceIso?: string, kind = "orders
       cursor = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
     } while (cursor);
     const db = await getDb();
-    await db.update(schema.stores).set({ lastOrderSyncAt: new Date() }).where(eq(schema.stores.id, store.id));
+    await db.update(schema.stores).set({ lastOrderSyncAt: startedAt }).where(eq(schema.stores.id, store.id));
     return { count };
   });
 }

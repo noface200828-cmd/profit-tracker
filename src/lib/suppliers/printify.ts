@@ -49,7 +49,7 @@ export const printify: SupplierAdapter = {
         for (const o of res.data) {
           if (sinceIso && o.created_at < sinceIso) older = true;
           const shopOrderId = o.metadata?.shop_order_id;
-          if (!shopOrderId || o.status === "canceled") continue;
+          if (!shopOrderId) continue;
           const product = o.line_items.reduce((a, l) => a + l.cost, 0) / 100;
           const shipping = o.total_shipping / 100;
           out.push({
@@ -61,6 +61,7 @@ export const printify: SupplierAdapter = {
             taxCost: (o.total_tax ?? 0) / 100,
             currency,
             status: o.status,
+            cancelled: o.status === "canceled",
             skus: o.line_items.map((l) => l.metadata?.sku).filter((s): s is string => !!s),
           });
         }

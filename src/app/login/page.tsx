@@ -16,7 +16,7 @@ export default function LoginPage() {
           <label className="label" htmlFor="password">Contraseña</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required autoFocus className="input" />
         </div>
-        {state?.error && <p className="text-sm text-rose-400">{state.error}</p>}
+        {state?.error && <p className="text-sm text-red-400">{state.error}</p>}
         <button className="btn-primary w-full" disabled={pending}>
           {pending ? "Entrando…" : "Entrar"}
         </button>

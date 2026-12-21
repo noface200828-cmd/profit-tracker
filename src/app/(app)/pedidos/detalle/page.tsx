@@ -5,13 +5,29 @@ import clsx from "clsx";
 import { getDb, schema } from "@/db";
 import { computeOrderProfit } from "@/lib/calc";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { countryName, eur, flag, pct } from "@/lib/format";
-import { sp, type SearchParams } from "@/lib/range";
+import { countryName, dayEs, eur, flag, pct } from "@/lib/format";
+import { filterParams, sp, type SearchParams } from "@/lib/range";
 import { getCostIndex, getSupplierTotals, rowToOrderInput } from "@/lib/server/data";
 import { getCalcSettings } from "@/lib/server/settings";
 
+const COST_NOTE: Record<string, string> = {
+  supplier: "real del proveedor", manual: "el que pusiste en Costes", partial: "falta el de algún producto", missing: "sin rellenar",
+};
+const STATUS: Record<string, string> = {
+  PAID: "pagado", PARTIALLY_REFUNDED: "reembolso parcial", REFUNDED: "reembolsado", PENDING: "pago pendiente", VOIDED: "anulado",
+  AUTHORIZED: "autorizado", EXPIRED: "caducado", PARTIALLY_PAID: "pago parcial", FULFILLED: "enviado", UNFULFILLED: "sin enviar",
+  SALE: "cobro", CAPTURE: "cobro", AUTHORIZATION: "autorización", REFUND: "reembolso", VOID: "anulación", SUCCESS: "correcto",
+  FAILURE: "fallido", ERROR: "error", CANCELED: "cancelado", CANCELLED: "cancelado", IN_PRODUCTION: "en producción",
+  SHOPIFY_PAYMENTS: "Shopify Payments", PAYPAL: "PayPal", PRINTIFY: "Printify", TEEMDROP: "Teemdrop", ALIEXPRESS: "AliExpress",
+  PARTIALLY_FULFILLED: "enviado en parte", IN_PROGRESS: "en preparación", ON_HOLD: "en espera",
+};
+const status = (s: string | null) => (s ? (STATUS[s.toUpperCase().replace(/[ -]/g, "_")] ?? s.toLowerCase().replaceAll("_", " ")) : null);
+
 export default async function OrderDetail({ searchParams }: { searchParams: SearchParams }) {
-  const id = sp((await searchParams).id);
+  const q = await searchParams;
+  const id = sp(q.id);
+  const product = sp(q.producto);
+  const filtro = sp(q.filtro);
   if (!id) notFound();
   const db = await getDb();
   const row = await db.query.orders.findFirst({ where: eq(schema.orders.id, id) });
@@ -30,31 +46,39 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
     ["= Cobrado neto", o.netCollected],
     ["− Comisión pasarela", -o.gatewayFees, o.usedFeeFallback ? "estimada con regla % + fijo" : "real (Shopify Payments)"],
     ["− Comisión transacción Shopify", -o.shopifyFees],
-    ["− Coste producto", -o.cogsProduct, o.cogsSource === "supplier" ? "real del proveedor" : o.cogsSource],
+    ["− Coste producto", -o.cogsProduct, COST_NOTE[o.cogsSource]],
     ["− Envío proveedor", -o.cogsShipping],
   ];
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/pedidos" className="text-sm text-zinc-400 hover:text-white">← Pedidos</Link>
+      <Link
+        href={product ? `/productos/detalle?${filterParams(q, { id: product })}` : `/pedidos?${filterParams(q, filtro ? { filtro } : {})}`}
+        className="text-sm text-zinc-400 hover:text-white"
+      >
+        ← {product ? "Producto" : "Pedidos"}
+      </Link>
       <PageHeader
         title={`${flag(o.country)} Pedido ${o.name}`}
-        subtitle={`${store?.name} · ${o.day} · ${countryName(o.country)} · IVA ${pct(o.vatRate)} ${o.taxesIncluded ? "incluido" : "añadido"} · ${row.financialStatus ?? ""} ${row.fulfillmentStatus ?? ""}`}
+        subtitle={[
+          store?.name, dayEs(o.day), countryName(o.country), `IVA ${pct(o.vatRate)} ${o.taxesIncluded ? "incluido" : "añadido"}`,
+          status(row.financialStatus), status(row.fulfillmentStatus),
+        ].filter(Boolean).join(" · ")}
       />
       <div className="grid grid-cols-2 gap-3">
-        <div className="card p-4 ring-1 ring-emerald-500/30">
-          <div className="text-xs font-medium uppercase tracking-wide text-emerald-400">Beneficio IVA descontado</div>
-          <div className={clsx("num text-2xl font-semibold", o.profitAfterVat < 0 && "text-rose-400")}>{eur(o.profitAfterVat)}</div>
+        <div className="card border-white/80 p-4">
+          <div className="text-xs font-medium uppercase tracking-wide text-white">Beneficio IVA descontado</div>
+          <div className={clsx("num text-2xl font-semibold", o.profitAfterVat < 0 && "text-red-400")}>{eur(o.profitAfterVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginAfterVat)} sobre ingresos sin IVA</div>
         </div>
-        <div className="card p-4 ring-1 ring-sky-400/30">
-          <div className="text-xs font-medium uppercase tracking-wide text-sky-400">Beneficio sin restar IVA</div>
-          <div className={clsx("num text-2xl font-semibold", o.profitBeforeVat < 0 && "text-rose-400")}>{eur(o.profitBeforeVat)}</div>
+        <div className="card p-4">
+          <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">Beneficio sin restar IVA</div>
+          <div className={clsx("num text-2xl font-semibold", o.profitBeforeVat < 0 && "text-red-400")}>{eur(o.profitBeforeVat)}</div>
           <div className="text-xs text-zinc-400">Margen {pct(o.marginBeforeVat)} sobre lo cobrado</div>
         </div>
       </div>
       {o.incomplete && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+        <div className="rounded-xl border border-zinc-500 p-3 text-sm text-zinc-200">
           Beneficio estimado: falta el coste de {o.missingCostVariants.length} variante(s). <Link href="/costes?filtro=sin-coste" className="underline">Rellenar costes</Link>
         </div>
       )}
@@ -68,13 +92,13 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
               <span className="num">{eur(v)}</span>
             </div>
           ))}
-          <div className="flex justify-between py-1.5 font-semibold text-sky-300">
+          <div className="flex justify-between py-1.5 font-semibold text-zinc-300">
             <span>= Beneficio sin restar IVA</span><span className="num">{eur(o.profitBeforeVat)}</span>
           </div>
           <div className="flex justify-between border-b border-zinc-800/60 py-1.5 text-zinc-400">
             <span>− IVA a liquidar ({countryName(o.country)}, {pct(o.vatRate)})</span><span className="num">{eur(-o.vat)}</span>
           </div>
-          <div className="flex justify-between py-1.5 font-semibold text-emerald-300">
+          <div className="flex justify-between py-1.5 font-semibold text-white">
             <span>= Beneficio con IVA descontado</span><span className="num">{eur(o.profitAfterVat)}</span>
           </div>
         </div>
@@ -88,9 +112,9 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
                 <th className="text-right font-medium">Uds</th>
                 <th className="text-right font-medium">Precio</th>
                 <th className="text-right font-medium">Desc.</th>
-                <th className="text-right font-medium">COGS</th>
-                <th className="text-right font-medium text-emerald-400">IVA desc.</th>
-                <th className="text-right font-medium text-sky-400">Sin IVA</th>
+                <th className="text-right font-medium">Coste</th>
+                <th className="text-right font-medium">Benef. IVA desc.</th>
+                <th className="text-right font-medium">Sin restar IVA</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +140,7 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
         <Card title="Transacciones">
           {row.transactions.map((t, i) => (
             <div key={i} className="flex justify-between text-sm">
-              <span className="text-zinc-400">{t.kind} · {t.gateway} · {t.status}</span>
+              <span className="text-zinc-400">{status(t.kind)} · {status(t.gateway)} · {status(t.status)}</span>
               <span className="num">{eur(t.amount)} <span className="text-zinc-500">(com. {t.fee == null ? "—" : eur(t.fee)})</span></span>
             </div>
           ))}
@@ -131,7 +155,7 @@ export default async function OrderDetail({ searchParams }: { searchParams: Sear
           ))}
           {supplier.map((s) => (
             <div key={s.id} className="flex justify-between text-sm">
-              <span className="text-zinc-400">{s.supplierId} · {s.status}</span>
+              <span className="text-zinc-400">{status(s.supplierId)} · {status(s.status)}</span>
               <span className="num">{eur(s.totalEur)} <span className="text-zinc-500">(prod. {eur(s.productCost)} + envío {eur(s.shippingCost)})</span></span>
             </div>
           ))}
