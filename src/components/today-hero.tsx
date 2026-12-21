@@ -15,7 +15,7 @@ export function TodayHero({
   orders,
   now,
   store,
-  goal,
+  moon,
 }: {
   today: Totals;
   /** null = ayer no cuenta (anterior a «Contar desde»). */
@@ -25,8 +25,8 @@ export function TodayHero({
   now: number;
   /** Tienda elegida en los filtros; null = todas. */
   store: { id: string; name: string } | null;
-  /** Meta de hoy. */
-  goal?: React.ReactNode;
+  /** Luna de la meta de hoy. */
+  moon?: React.ReactNode;
 }) {
   const t = today;
   const { whole, rest } = eurParts(t.profitAfterVat);
@@ -78,17 +78,14 @@ export function TodayHero({
       </div>
 
       <div className="mt-1 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <TodaySky stars={sky.stars} horizon={sky.horizon} now={now} query={`rango=today${store ? `&tienda=${encodeURIComponent(store.id)}` : ""}`} />
+        <TodaySky stars={sky.stars} horizon={sky.horizon} now={now} moon={moon} query={`rango=today${store ? `&tienda=${encodeURIComponent(store.id)}` : ""}`} />
       </div>
 
-      <div>
       <dl className="mt-5 grid grid-cols-3 gap-3 lg:mt-8">
         {stat("Ventas", t.netCollected)}
         {stat("Sin restar IVA", t.profitBeforeVat)}
         {yesterday && stat("Ayer completo", yesterday.profitAfterVat)}
       </dl>
-      {goal && <div className="mt-7">{goal}</div>}
-      </div>
     </section>
   );
 }

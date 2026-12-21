@@ -16,13 +16,15 @@ const HOURS = [0, 6, 12, 18, 24];
  * El horizonte son los 0 € y la luz que asoma por él marca la hora que es.
  * Arrastrando el dedo se recorre; debajo sale el pedido señalado, que enlaza a su desglose.
  */
-export function TodaySky({ stars, horizon, now, query }: {
+export function TodaySky({ stars, horizon, now, query, moon }: {
   stars: SkyStar[];
   horizon: number;
   /** Minuto actual del día en Madrid. */
   now: number;
   /** Filtros de hoy para los enlaces (rango y tienda). */
   query: string;
+  /** La luna de la meta: va en una franja propia, por encima de cualquier estrella. */
+  moon?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -42,13 +44,14 @@ export function TodaySky({ stars, horizon, now, query }: {
 
   return (
     <div>
+      {moon && <div className="pb-1 pt-4 lg:pt-0">{moon}</div>}
       <div
         ref={box}
         role="img"
         aria-label={`Pedidos de hoy por hora y beneficio: ${stars.length}`}
         onPointerDown={pick}
         onPointerMove={(e) => (e.pointerType === "mouse" || e.buttons > 0) && pick(e)}
-        className={clsx("bleed relative touch-pan-y select-none overflow-hidden", current ? "h-73 lg:h-88" : "h-[clamp(16rem,48dvh,25rem)]")}
+        className={clsx("bleed relative touch-pan-y select-none overflow-hidden", current ? "h-62 lg:h-80" : "h-[clamp(14rem,38dvh,20rem)]")}
       >
         <Horizon id="hoy" top={horizon} light={nowX} className="absolute inset-0 h-full w-full" />
         <span className="absolute right-4 text-xs text-zinc-400" style={{ top: `calc(${horizon + bend(100)}% + 4px)` }}>0 €</span>

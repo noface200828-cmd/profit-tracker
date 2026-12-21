@@ -61,6 +61,23 @@ body {
   @apply rounded-2xl border border-zinc-900 bg-[#0b0b0b];
 }
 
+/* Tabla ancha: se desliza a lo ancho con la primera columna fija. En el móvil va a sangre, sin tarjeta */
+.sheet {
+  @apply overflow-x-auto rounded-2xl border border-zinc-900 bg-[#0b0b0b];
+}
+.sheet-key {
+  @apply sticky left-0 z-10 bg-[#0b0b0b];
+}
+@media (width < 40rem) {
+  .sheet {
+    @apply rounded-none border-x-0 bg-black;
+    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left))) calc(-1 * max(1rem, env(safe-area-inset-right)));
+  }
+  .sheet-key {
+    @apply border-r border-zinc-900 bg-black pl-4;
+  }
+}
+
 .btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-black px-3 py-2 text-sm font-medium text-white transition hover:border-zinc-600 disabled:opacity-50 max-lg:min-h-11;
 }
@@ -124,6 +141,10 @@ body {
   @apply absolute h-14 w-14 rounded-full;
   background: radial-gradient(closest-side, color-mix(in srgb, currentColor 42%, transparent), transparent);
   animation: halo 3.2s ease-in-out infinite;
+}
+/* Mientras se celebra un objetivo, el cielo espera: las estrellas salen al cerrar */
+body:has(dialog[open]) :is(.sky-star, .sky-stem, .sky-halo) {
+  animation-play-state: paused;
 }
 @keyframes star-in {
   from { opacity: 0; transform: scale(0.2); }

@@ -2,14 +2,14 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Filters } from "@/components/filters";
 import { DailyChart } from "@/components/charts";
-import { Moon } from "@/components/moon";
 import { TodayHero } from "@/components/today-hero";
+import { TodayMoon } from "@/components/today-moon";
 import { Card, Delta, PageHeader } from "@/components/ui";
 import { diffDays, groupDaily, type GroupRow, type PeriodUnit, type WaterfallStep } from "@/lib/calc";
-import { countryName, dayEs, eur, eurShort, flag, num, pct } from "@/lib/format";
+import { countryName, dayEs, eur, flag, num, pct } from "@/lib/format";
 import { filterParams, minuteMadrid, readFilters, todayMadrid, type SearchParams } from "@/lib/range";
 import { getDashboard, getOrderTimes, getStores } from "@/lib/server/data";
-import { getGoals, type GoalsView } from "@/lib/server/goals";
+import { getGoals } from "@/lib/server/goals";
 import { credsFor } from "@/lib/shopify/client";
 
 const CHART_TITLE: Record<PeriodUnit, string> = { day: "por día", week: "por semana", month: "por mes" };
@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         orders={todayOrders}
         now={minuteMadrid()}
         store={store}
-        goal={goals && <TodayGoal goals={goals} filtered={store != null} />}
+        moon={<TodayMoon day={goals?.days.at(-1)} streak={goals?.streak.current ?? 0} filtered={store != null} incomplete={day.current.totals.incompleteOrders > 0} />}
       />
       <PageHeader title="Resumen">
         <Filters stores={stores} store={f.store} preset={f.preset} from={f.from} to={f.to} view={view} />
@@ -149,24 +149,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         Ver la cuenta de resultados completa y descargarla
       </Link>
     </div>
-  );
-}
-
-/** La luna de hoy: siempre con todas las tiendas, sin filtros. */
-function TodayGoal({ goals, filtered }: { goals: GoalsView; filtered: boolean }) {
-  const d = goals.days.at(-1)!;
-  if (d.goal == null) return null;
-  const { current } = goals.streak;
-  return (
-    <Link href="/objetivos" className="group flex items-center gap-4 rounded-3xl">
-      <Moon value={d.profit / d.goal} size={64} />
-      <div>
-        <div className="font-semibold underline decoration-transparent underline-offset-4 transition group-hover:decoration-white">
-          {d.done ? "Meta de hoy cumplida" : <>Hoy te faltan <span className="num">{eur(d.goal - d.profit)}</span></>}
-        </div>
-        <div className="num mt-1 text-sm text-zinc-400">{eur(d.profit)} de {eurShort(d.goal)}{filtered && " con todas las tiendas"}{current > 0 && `, racha de ${current} ${current === 1 ? "día" : "días"}`}</div>
-      </div>
-    </Link>
   );
 }
 
